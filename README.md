@@ -15,7 +15,11 @@ Project ini adalah firmware IoT untuk ESP32-S3 yang dibangun menggunakan bahasa 
 - Menjalankan **inferensi model klasifikasi** menggunakan komponen C++ (`model_api`) yang terintegrasi via FFI
 - Mem-publish status perangkat (`device_id`, `fw`, `status`) saat pertama terhubung ke broker
 
-> **Versi firmware saat ini:** `0.10.0`
+> **Versi firmware saat ini:** `0.14.0`
+
+> **Status implementasi:** firmware saat ini membaca DHT22 pada GPIO10 setiap 2
+> detik, mengumpulkan 10 sampel suhu/kelembapan, menjalankan model Edge Impulse,
+> lalu mengirim telemetry ke topic MQTT `esp32/{DEVICE_ID}/telemetry`.
 
 ---
 
@@ -106,11 +110,13 @@ Dipublikasikan **otomatis** setiap kali perangkat terhubung ke broker MQTT.
 ```json
 {
   "device_id": "ESP32-S3-01",
+  "label": "normal",
   "confidence": 92.5,
   "inference_time_ms": 25,
   "ram_usage_kb": 140,
   "temperature": 30.3,
-  "humidity": 71.0
+  "humidity": 71.0,
+  "firmware_version": "0.14.0"
 }
 ```
 
