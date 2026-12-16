@@ -1,0 +1,163 @@
+{
+  "schema_version": "1.0",
+  "dataset": "D1",
+  "dataset_nama": "Gas Sensor Array Under Flow Modulation",
+  "dataset_doi": "10.24432/C5BG7G",
+  "berkas_sumber": "data/raw/d1/features.csv",
+  "sha256_sumber": "2bb992aded17f698e84dc34c86dfdb17e7bdbae64ae7ef60d8c3eb47e494f7a7",
+  "protokol": "group-kfold-5-batch-harian-nested-cv",
+  "variabel_kelompok": "batch",
+  "target": "lab",
+  "jumlah_kelas": 12,
+  "jumlah_fitur": 432,
+  "jumlah_baris_total": 58,
+  "seed": 20262027,
+  "anggaran_memori": {
+    "maks_bobot_byte": 32768,
+    "maks_penyangga_kerja_byte": 8192,
+    "maks_waktu_inferensi_ms": 20.0,
+    "ambang_selisih_papan_vs_python": 0.05
+  },
+  "dibekukan_pada": "2026-12-16T17:19:41Z",
+  "lipatan_luar": [
+    {
+      "lipatan": 1,
+      "batch_latih": [
+        "day-2-afternoon",
+        "day-2-morning",
+        "day-3-morning",
+        "day-4-afternoon"
+      ],
+      "batch_uji": [
+        "day-1-morning"
+      ],
+      "jumlah_baris_latih": 39,
+      "jumlah_baris_uji": 19,
+      "exp_uji": [
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        112,
+        113,
+        115,
+        117,
+        118,
+        120,
+        121,
+        123,
+        124,
+        125
+      ]
+    },
+    {
+      "lipatan": 2,
+      "batch_latih": [
+        "day-1-morning",
+        "day-2-morning",
+        "day-3-morning",
+        "day-4-afternoon"
+      ],
+      "batch_uji": [
+        "day-2-afternoon"
+      ],
+      "jumlah_baris_latih": 48,
+      "jumlah_baris_uji": 10,
+      "exp_uji": [
+        139,
+        140,
+        141,
+        142,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149
+      ]
+    },
+    {
+      "lipatan": 3,
+      "batch_latih": [
+        "day-1-morning",
+        "day-2-afternoon",
+        "day-3-morning",
+        "day-4-afternoon"
+      ],
+      "batch_uji": [
+        "day-2-morning"
+      ],
+      "jumlah_baris_latih": 48,
+      "jumlah_baris_uji": 10,
+      "exp_uji": [
+        126,
+        127,
+        128,
+        129,
+        131,
+        132,
+        133,
+        134,
+        137,
+        138
+      ]
+    },
+    {
+      "lipatan": 4,
+      "batch_latih": [
+        "day-1-morning",
+        "day-2-afternoon",
+        "day-2-morning",
+        "day-4-afternoon"
+      ],
+      "batch_uji": [
+        "day-3-morning"
+      ],
+      "jumlah_baris_latih": 47,
+      "jumlah_baris_uji": 11,
+      "exp_uji": [
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        162,
+        163,
+        164
+      ]
+    },
+    {
+      "lipatan": 5,
+      "batch_latih": [
+        "day-1-morning",
+        "day-2-afternoon",
+        "day-2-morning",
+        "day-3-morning"
+      ],
+      "batch_uji": [
+        "day-4-afternoon"
+      ],
+      "jumlah_baris_latih": 50,
+      "jumlah_baris_uji": 8,
+      "exp_uji": [
+        167,
+        168,
+        169,
+        171,
+        172,
+        178,
+        179,
+        181
+      ]
+    }
+  ],
+  "catatan": "Jumlah baris dihitung mandiri dari features.csv. Manifes dibekukan dan di-commit sebelum penyetelan model dimulai."
+}
