@@ -1,4 +1,4 @@
-﻿mod ota;
+mod ota;
 mod model;
 mod wifi_config;
 
@@ -17,10 +17,26 @@ use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread;
 
-const MQTT_URL: &str = "mqtt://iotrust.duckdns.org:1883";
-const MQTT_USER: &str = "esp32_device";
-const MQTT_PASS: &str = "Sukmadian1525";
-const DEVICE_ID: &str = "ESP32-S3-01";
+const MQTT_URL: &str = match option_env!("MQTT_URL") {
+    Some(v) => v,
+    None => "mqtt://iotrust.duckdns.org:1883",
+};
+const MQTT_USER: &str = match option_env!("MQTT_USER") {
+    Some(v) => v,
+    None => "",
+};
+const MQTT_PASS: &str = match option_env!("MQTT_PASS") {
+    Some(v) => v,
+    None => "",
+};
+const TENANT_ID: &str = match option_env!("TENANT_ID") {
+    Some(v) => v,
+    None => "g01",
+};
+const DEVICE_ID: &str = match option_env!("DEVICE_ID") {
+    Some(v) => v,
+    None => "g01-b01",
+};
 const FW_VERSION: &str = "0.14.0";
 const TELEMETRY_INTERVAL_MS: u32 = 2_000;
 const SENSOR_WINDOW_SIZE: usize = 10;
@@ -323,7 +339,7 @@ fn main() -> anyhow::Result<()> {
             }
         }
 
-        // 2. Toggle LED setiap 1000ms
+        // 2. Toggle LED setiap iterasi loop (200ms)
         led_state = !led_state;
         led.set_level(if led_state { Level::High } else { Level::Low })?;
         tick += 1;
