@@ -1,0 +1,250 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://iotrust.duckdns.org/skema/muatan_v1.0.json",
+  "title": "Kontrak Muatan MQTT IoT5 v1.0",
+  "description": "Skema validasi formal untuk seluruh muatan MQTT pada sistem IoT5 (Kelas 5A & 5C).",
+  "max_payload_bytes": 4096,
+  "$defs": {
+    "common": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "device_id",
+        "msg_id",
+        "ts",
+        "ts_sync",
+        "uptime_ms",
+        "fw_version",
+        "mode",
+        "synthetic"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "device_id": { "type": "string", "pattern": "^[a-z0-9-]+$", "minLength": 3, "maxLength": 32 },
+        "msg_id": { "type": "string", "minLength": 3, "maxLength": 96 },
+        "ts": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$" },
+        "ts_sync": { "type": "boolean" },
+        "uptime_ms": { "type": "integer", "minimum": 0 },
+        "fw_version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "mode": { "type": "string", "enum": ["replay", "live"] },
+        "synthetic": { "type": "boolean" }
+      }
+    },
+    "telemetry_inference": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": [
+            "model_id",
+            "model_sha256",
+            "tugas",
+            "label",
+            "label_idx",
+            "skor",
+            "nilai",
+            "nilai_satuan",
+            "latensi_inferensi_us",
+            "sumber_cuplikan"
+          ],
+          "properties": {
+            "model_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "model_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "tugas": { "type": "string", "enum": ["klasifikasi", "regresi"] },
+            "label": { "type": ["string", "null"] },
+            "label_idx": { "type": ["integer", "null"], "minimum": 0, "maximum": 11 },
+            "skor": {
+              "type": ["array", "null"],
+              "items": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+            },
+            "nilai": { "type": ["object", "null"] },
+            "nilai_satuan": { "type": ["string", "null"] },
+            "latensi_inferensi_us": { "type": "integer", "minimum": 0 },
+            "sumber_cuplikan": { "type": "string", "minLength": 1, "maxLength": 128 }
+          }
+        }
+      ]
+    },
+    "telemetry_raw": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": [
+            "kanal",
+            "nilai_adc",
+            "nilai_satuan",
+            "resistansi_kohm",
+            "suhu_c",
+            "kelembapan_rh"
+          ],
+          "properties": {
+            "kanal": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "nilai_adc": { "type": "array", "items": { "type": "integer" }, "minItems": 1 },
+            "nilai_satuan": { "const": "LSB" },
+            "resistansi_kohm": { "type": "array", "items": { "type": "number", "minimum": 0.0 }, "minItems": 1 },
+            "suhu_c": { "type": ["number", "null"], "minimum": -40.0, "maximum": 85.0 },
+            "kelembapan_rh": { "type": ["number", "null"], "minimum": 0.0, "maximum": 100.0 },
+            "catatan": { "type": ["string", "null"], "maxLength": 200 }
+          }
+        }
+      ]
+    },
+    "telemetry_health": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": [
+            "heap_bebas_byte",
+            "rssi_dbm",
+            "reconnect_count",
+            "publish_gagal_count",
+            "reset_reason",
+            "slot_aktif"
+          ],
+          "properties": {
+            "heap_bebas_byte": { "type": "integer", "minimum": 0 },
+            "rssi_dbm": { "type": "integer", "minimum": -120, "maximum": 0 },
+            "reconnect_count": { "type": "integer", "minimum": 0 },
+            "publish_gagal_count": { "type": "integer", "minimum": 0 },
+            "reset_reason": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "slot_aktif": { "type": "string", "enum": ["A", "B"] }
+          }
+        }
+      ]
+    },
+    "event_alarm": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["jenis", "tingkat", "nilai_pemicu", "ambang", "pesan"],
+          "properties": {
+            "jenis": {
+              "type": "string",
+              "enum": ["gas_terdeteksi", "latensi_tinggi", "heap_rendah", "sensor_gagal", "ota_gagal"]
+            },
+            "tingkat": { "type": "string", "enum": ["info", "peringatan", "kritis"] },
+            "nilai_pemicu": { "type": "number" },
+            "ambang": { "type": "number" },
+            "pesan": { "type": "string", "minLength": 1, "maxLength": 200 }
+          }
+        }
+      ]
+    },
+    "state_online": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": ["status", "alasan", "slot_aktif"],
+          "properties": {
+            "status": { "type": "string", "enum": ["online", "offline"] },
+            "alasan": { "type": "string", "enum": ["boot", "shutdown", "will"] },
+            "slot_aktif": { "type": "string", "enum": ["A", "B"] }
+          }
+        }
+      ]
+    },
+    "ota_status": {
+      "allOf": [
+        { "$ref": "#/$defs/common" },
+        {
+          "type": "object",
+          "required": [
+            "campaign_id",
+            "state",
+            "state_sebelumnya",
+            "alasan",
+            "chunk_diterima",
+            "chunk_total",
+            "fw_version_berjalan",
+            "fw_version_sasaran",
+            "slot_aktif",
+            "slot_sasaran"
+          ],
+          "properties": {
+            "campaign_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+            "state": {
+              "type": "string",
+              "enum": [
+                "IDLE", "OFFERED", "DOWNLOADING", "VERIFYING", "READY_TO_BOOT",
+                "REBOOTING", "SELF_TEST", "CONFIRMED", "FAILED", "ROLLED_BACK"
+              ]
+            },
+            "state_sebelumnya": { "type": ["string", "null"] },
+            "alasan": {
+              "type": ["string", "null"],
+              "enum": [
+                null,
+                "kampanye_selesai", "kampanye_dibatalkan", "rollback_selesai",
+                "manifes_tidak_sah", "versi_turun", "ukuran_melebihi_slot",
+                "unduh_tidak_lengkap", "hash_tidak_cocok", "tulis_flash_gagal",
+                "self_test_gagal", "self_test_timeout", "boot_gagal_watchdog"
+              ]
+            },
+            "chunk_diterima": { "type": "integer", "minimum": 0 },
+            "chunk_total": { "type": "integer", "minimum": 0 },
+            "fw_version_berjalan": { "type": "string" },
+            "fw_version_sasaran": { "type": ["string", "null"] },
+            "slot_aktif": { "type": "string", "enum": ["A", "B"] },
+            "slot_sasaran": { "type": ["string", "null"], "enum": [null, "A", "B"] }
+          }
+        }
+      ]
+    },
+    "ota_ack": {
+      "type": "object",
+      "required": ["schema_version", "campaign_id", "device_id", "seq", "diterima", "chunk_hash_cocok"],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "campaign_id": { "type": "string" },
+        "device_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "diterima": { "type": "boolean" },
+        "chunk_hash_cocok": { "type": "boolean" }
+      }
+    },
+    "ota_offer": {
+      "type": "object",
+      "required": [
+        "schema_version", "campaign_id", "device_id", "ts",
+        "fw_version", "fw_version_code", "fw_sha256", "fw_size_byte",
+        "chunk_size_byte", "chunk_count", "chunk_encoding",
+        "min_fw_version_code", "allow_downgrade",
+        "timeout_unduh_s", "timeout_self_test_s"
+      ],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "campaign_id": { "type": "string" },
+        "device_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "ts": { "type": "string" },
+        "fw_version": { "type": "string" },
+        "fw_version_code": { "type": "integer", "minimum": 1 },
+        "fw_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "fw_size_byte": { "type": "integer", "minimum": 1, "maximum": 4194304 },
+        "chunk_size_byte": { "type": "integer", "minimum": 256, "maximum": 2048 },
+        "chunk_count": { "type": "integer", "minimum": 1 },
+        "chunk_encoding": { "const": "base64" },
+        "min_fw_version_code": { "type": "integer", "minimum": 0 },
+        "allow_downgrade": { "type": "boolean" },
+        "timeout_unduh_s": { "type": "integer", "minimum": 10 },
+        "timeout_self_test_s": { "type": "integer", "minimum": 5 }
+      }
+    },
+    "ota_chunk": {
+      "type": "object",
+      "required": ["schema_version", "campaign_id", "device_id", "seq", "total", "data", "chunk_sha256"],
+      "properties": {
+        "schema_version": { "const": "1.0" },
+        "campaign_id": { "type": "string" },
+        "device_id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 1 },
+        "data": { "type": "string", "minLength": 1 },
+        "chunk_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+      }
+    }
+  }
+}
