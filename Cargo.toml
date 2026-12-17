@@ -39,5 +39,7 @@ partition_table = "partitions.csv"
 
 [package.metadata.esp-idf-sys]
 
-[[package.metadata.esp-idf-sys.extra_components]]
-component_dirs = ["components/model"]
+# Komponen C++ Edge Impulse dinonaktifkan karena jalur utama penugasan memakai
+# inferensi murni Rust dari bobot Python terkuantisasi int8 (src/model.rs + src/inferensi.rs).
+# [[package.metadata.esp-idf-sys.extra_components]]
+# component_dirs = ["components/model"]

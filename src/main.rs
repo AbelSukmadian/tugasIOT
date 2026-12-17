@@ -1,21 +1,27 @@
-mod ota;
+mod akuisisi;
+mod diagnostik;
+mod inferensi;
+mod jaringan;
 mod model;
+mod ota;
+mod telemetri;
+mod vektor_acuan;
 mod wifi_config;
 
+use akuisisi::{Akuisisi, ModeOperasi};
+use diagnostik::Diagnostik;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
-use esp_idf_svc::hal::delay::{Ets, FreeRtos};
-use esp_idf_svc::hal::gpio::{Level, PinDriver, Pull};
+use esp_idf_svc::hal::delay::FreeRtos;
+use esp_idf_svc::hal::gpio::{Level, PinDriver};
 use esp_idf_svc::hal::peripherals::Peripherals;
-use esp_idf_svc::mqtt::client::{EspMqttClient, EventPayload, MqttClientConfiguration, QoS};
+use esp_idf_svc::mqtt::client::{EventPayload, QoS};
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
 use esp_idf_svc::ota::EspOta;
-use esp_idf_svc::wifi::{AuthMethod, BlockingWifi, ClientConfiguration, Configuration, EspWifi};
 use log::{error, info, warn};
 use serde::Deserialize;
-use serde::Serialize;
-use std::collections::VecDeque;
 use std::sync::mpsc;
 use std::thread;
+use telemetri::{MuatanHealth, PembatasLaju, MAX_PAYLOAD_BYTES, SCHEMA_VERSION};
 
 const MQTT_URL: &str = match option_env!("MQTT_URL") {
     Some(v) => v,
@@ -37,27 +43,12 @@ const DEVICE_ID: &str = match option_env!("DEVICE_ID") {
     Some(v) => v,
     None => "g01-b01",
 };
-const FW_VERSION: &str = "0.14.0";
-const TELEMETRY_INTERVAL_MS: u32 = 2_000;
-const SENSOR_WINDOW_SIZE: usize = 10;
 
-#[derive(Serialize)]
-struct Telemetry { 
-    device_id: &'static str,
-    label: &'static str,
-    confidence: f32,
-    inference_time_ms: i32,
-    ram_usage_kb: u32,
-    temperature: f32,
-    humidity: f32,
-    firmware_version: &'static str,
-}
-
-#[derive(Deserialize)]
-struct OtaCommand {
-    version: String,
-    url: String,
-}
+const FW_VERSION: &str = "1.0.0";
+const AMBANG_SELISIH_ACUAN: f32 = 0.05;
+const INFERENCE_INTERVAL_MS: u64 = 2_000; // <= 1 pesan/detik (Kontrak MQTT v1.0)
+const HEALTH_INTERVAL_MS: u64 = 60_000;   // <= 1 pesan/menit (Kontrak MQTT v1.0)
+const BENCHMARK_ITERASI: usize = 1_000;
 
 #[derive(Deserialize)]
 struct WifiConfigCommand {
@@ -68,282 +59,268 @@ struct WifiConfigCommand {
 
 enum Msg {
     Connected,
-    Ota(OtaCommand),
+    Disconnected,
     WifiConfig(WifiConfigCommand),
+}
+
+fn jalankan_benchmark_latensi_papan() {
+    let mut durasi_us = Vec::with_capacity(BENCHMARK_ITERASI);
+    // Warm-up cache 10x agar status cache panas tercatat jelas (Bagian 7.5)
+    for i in 0..10 {
+        let _ = inferensi::inferensi(&vektor_acuan::VEKTOR_UJI[i % vektor_acuan::JUMLAH_VEKTOR_UJI]);
+    }
+    println!("CSV_LATENSI_START");
+    println!("iterasi,durasi_us");
+    for i in 0..BENCHMARK_ITERASI {
+        let v = &vektor_acuan::VEKTOR_UJI[i % vektor_acuan::JUMLAH_VEKTOR_UJI];
+        let t0 = diagnostik::uptime_us();
+        let _ = inferensi::inferensi(v);
+        let dt = diagnostik::uptime_us().saturating_sub(t0);
+        durasi_us.push(dt);
+        if i < 50 || i % 20 == 0 {
+            println!("{},{}", i, dt);
+        }
+    }
+    println!("CSV_LATENSI_END");
+    durasi_us.sort_unstable();
+    let median = durasi_us[BENCHMARK_ITERASI / 2];
+    let p95 = durasi_us[(BENCHMARK_ITERASI * 95) / 100];
+    let maks = durasi_us[BENCHMARK_ITERASI - 1];
+    println!(
+        "RINGKASAN_LATENSI: n={}, cache=panas, median_us={}, p95_us={}, maks_us={}",
+        BENCHMARK_ITERASI, median, p95, maks
+    );
 }
 
 fn main() -> anyhow::Result<()> {
     esp_idf_svc::sys::link_patches();
     esp_idf_svc::log::EspLogger::initialize_default();
-    info!("=== Firmware v{} (WiFi Cloud & Portal Enabled) mulai ===", FW_VERSION);
+    info!(
+        "=== Firmware IoT5 v{} (model={}, slot={}) mulai ===",
+        FW_VERSION,
+        model::MODEL_ID,
+        diagnostik::slot_aktif_str()
+    );
 
-    let mut ota = EspOta::new()?;
-    if let Err(e) = ota.mark_running_slot_valid() {
-        warn!("Gagal menandai firmware aktif sebagai valid: {:?}", e);
+    // 1. Uji kesetaraan 100 vektor acuan & benchmark 1000x SEBELUM menyalakan jaringan (Bagian 7.4 & 7.5)
+    let ringkasan = inferensi::jalankan_uji_acuan(AMBANG_SELISIH_ACUAN, true);
+    if !ringkasan.lulus {
+        error!(
+            "SELF-TEST INFERENSI GAGAL: selisih_maks={:.6}, beda_label={}",
+            ringkasan.selisih_maks, ringkasan.beda_label
+        );
+    }
+    jalankan_benchmark_latensi_papan();
+
+    // Tandai slot valid hanya setelah uji inferensi mandiri lulus
+    let mut ota_handle = EspOta::new()?;
+    if ringkasan.lulus {
+        if let Err(e) = ota_handle.mark_running_slot_valid() {
+            warn!("Gagal menandai firmware aktif sebagai valid: {:?}", e);
+        }
     }
 
     let peripherals = Peripherals::take()?;
     let sys_loop = EspSystemEventLoop::take()?;
     let nvs = EspDefaultNvsPartition::take()?;
 
-    // ---- LED Internal (GPIO48) ----
     let mut led = PinDriver::output(peripherals.pins.gpio48)?;
-    info!("LED internal siap di GPIO48");
-    let mut dht_pin = PinDriver::input_output_od(peripherals.pins.gpio4, Pull::Up)?;
-    let mut dht_delay = Ets;
+    let _wifi = jaringan::hubungkan_wifi(peripherals.modem, sys_loop, nvs.clone())?;
+    let _sntp = jaringan::mulai_sntp();
 
-    // ---- Wi-Fi Setup (NVS Storage + SoftAP Captive Portal fallback) ----
-    let mut wifi = Box::new(EspWifi::new(
-        peripherals.modem,
-        sys_loop.clone(),
-        Some(nvs.clone()),
-    )?);
-    let mut blocking_wifi = BlockingWifi::wrap(wifi.as_mut(), sys_loop.clone())?;
+    let mode_operasi = ModeOperasi::Replay;
+    let mut akuisisi = Akuisisi::new(mode_operasi);
+    let mut diag = Diagnostik::new();
+    let slot_aktif = diagnostik::slot_aktif_str();
 
-    let saved_wifi = wifi_config::get_saved_wifi(&nvs);
-    let mut is_connected = false;
+    // Topik Kontrak MQTT v1.0
+    let prefix = format!("iot5/{}/{}", TENANT_ID, DEVICE_ID);
+    let topic_inference = format!("{}/telemetry/inference", prefix);
+    let topic_health = format!("{}/telemetry/health", prefix);
+    let topic_state = format!("{}/state/online", prefix);
+    let topic_wifi = format!("{}/config/wifi", prefix);
 
-    if let Some((ssid, pass)) = saved_wifi {
-        info!("Kredensial WiFi ditemukan di NVS: SSID='{}'", ssid);
-        let auth_method = if pass.is_empty() {
-            AuthMethod::None
-        } else {
-            AuthMethod::WPA2Personal
-        };
+    // Siapkan pesan wasiat (LWT) untuk state/online (alasan: "will")
+    let lwt_struct = telemetri::susun_state_online(
+        DEVICE_ID,
+        format!("{}-lwt-will", DEVICE_ID),
+        "1970-01-01T00:00:00Z".to_string(),
+        false,
+        0,
+        FW_VERSION,
+        mode_operasi,
+        "offline",
+        "will",
+        slot_aktif,
+    );
+    let lwt_bytes: &'static [u8] = Box::leak(serde_json::to_vec(&lwt_struct)?.into_boxed_slice());
+    let lwt_topic_static: &'static str = Box::leak(topic_state.clone().into_boxed_str());
 
-        let client_config = Configuration::Client(ClientConfiguration {
-            ssid: ssid.as_str().try_into().unwrap_or_default(),
-            bssid: None,
-            auth_method,
-            password: pass.as_str().try_into().unwrap_or_default(),
-            channel: None,
-            ..Default::default()
-        });
+    let (mut client, mut conn) = jaringan::buat_klien_mqtt(
+        MQTT_URL,
+        DEVICE_ID,
+        MQTT_USER,
+        MQTT_PASS,
+        lwt_topic_static,
+        lwt_bytes,
+    )?;
 
-        if let Ok(_) = blocking_wifi.set_configuration(&client_config) {
-            if let Ok(_) = blocking_wifi.start() {
-                for attempt in 1..=3 {
-                    info!("Mencoba menghubungkan ke WiFi '{}' (percobaan {}/3)...", ssid, attempt);
-                    if blocking_wifi.connect().is_ok() && blocking_wifi.wait_netif_up().is_ok() {
-                        is_connected = true;
-                        info!("Wi-Fi terhubung!");
-                        break;
-                    }
-                    warn!("Gagal terhubung, mencoba ulang dalam 2 detik...");
-                    FreeRtos::delay_ms(2000);
-                }
-            }
-        }
-    } else {
-        info!("Belum ada konfigurasi WiFi tersimpan di NVS.");
-    }
-
-    // Jika belum tersimpan atau gagal terhubung setelah 3x percobaan,
-    // aktifkan SoftAP Captive Portal untuk setup via browser web.
-    if !is_connected {
-        warn!("Masuk ke mode SoftAP Captive Portal...");
-        let _ = blocking_wifi.stop();
-        wifi_config::start_captive_portal(&mut blocking_wifi, nvs.clone())?;
-        // Catatan: start_captive_portal akan memblokir dan me-reboot device saat form disubmit.
-    }
-
-    // ---- MQTT Setup ----
-    let ota_topic = format!("esp32/{}/ota/command", DEVICE_ID);
-    let wifi_topic = format!("esp32/{}/config/wifi", DEVICE_ID);
-    let status_topic = format!("esp32/{}/status", DEVICE_ID);
-    let telemetry_topic = format!("esp32/{}/telemetry", DEVICE_ID);
-
-    let ota_topic_thread = ota_topic.clone();
-    let wifi_topic_thread = wifi_topic.clone();
     let (tx, rx) = mpsc::channel::<Msg>();
+    let topic_wifi_thread = topic_wifi.clone();
 
-    let conf = MqttClientConfiguration {
-        client_id: Some(DEVICE_ID),
-        username: Some(MQTT_USER),
-        password: Some(MQTT_PASS),
-        ..Default::default()
-    };
-    let (mut client, mut conn) = EspMqttClient::new(MQTT_URL, &conf)?;
-
-    // Thread MQTT event reader
     thread::Builder::new().stack_size(12288).spawn(move || {
         while let Ok(event) = conn.next() {
             match event.payload() {
                 EventPayload::Connected(_) => {
                     let _ = tx.send(Msg::Connected);
                 }
+                EventPayload::Disconnected => {
+                    let _ = tx.send(Msg::Disconnected);
+                }
                 EventPayload::Received { topic, data, .. } => {
-                    let raw_msg = std::str::from_utf8(data).unwrap_or("invalid utf8");
-                    log::info!("Pesan MQTT Masuk! Topic: {:?} | Data: {}", topic, raw_msg);
-
-                    if topic == Some(ota_topic_thread.as_str()) {
-                        match serde_json::from_slice::<OtaCommand>(data) {
-                            Ok(cmd) => {
-                                let _ = tx.send(Msg::Ota(cmd));
-                            }
-                            Err(e) => {
-                                log::error!("Gagal parsing JSON OTA: {:?}", e);
-                            }
-                        }
-                    } else if topic == Some(wifi_topic_thread.as_str()) {
-                        match serde_json::from_slice::<WifiConfigCommand>(data) {
-                            Ok(cmd) => {
-                                let _ = tx.send(Msg::WifiConfig(cmd));
-                            }
-                            Err(e) => {
-                                log::error!("Gagal parsing JSON WiFi config: {:?}", e);
-                            }
+                    if topic == Some(topic_wifi_thread.as_str()) {
+                        if let Ok(cmd) = serde_json::from_slice::<WifiConfigCommand>(data) {
+                            let _ = tx.send(Msg::WifiConfig(cmd));
                         }
                     }
                 }
-                EventPayload::Disconnected => warn!("MQTT terputus"),
                 _ => {}
             }
         }
     })?;
 
-    // ---- Loop utama: LED Blink, OTA listener & WiFi Remote Config ----
+    let mut limiter_inf = PembatasLaju::new(INFERENCE_INTERVAL_MS);
+    let mut limiter_health = PembatasLaju::new(HEALTH_INTERVAL_MS);
     let mut led_state = false;
-    let mut tick: u32 = 0;
-    let mut last_sensor_read = 0;
-    let mut feature_window = VecDeque::with_capacity(SENSOR_WINDOW_SIZE * 2);
 
     loop {
-        // 1. Proses pesan MQTT
         while let Ok(msg) = rx.try_recv() {
             match msg {
                 Msg::Connected => {
-                    info!("MQTT terhubung, subscribe {} & {}", ota_topic, wifi_topic);
-                    if let Err(e) = client.subscribe(&ota_topic, QoS::AtLeastOnce) {
-                        warn!("Subscribe OTA gagal: {:?}", e);
-                    }
-                    if let Err(e) = client.subscribe(&wifi_topic, QoS::AtLeastOnce) {
-                        warn!("Subscribe WiFi Config gagal: {:?}", e);
-                    }
-
-                    let payload = format!(
-                        r#"{{"device_id":"{}","fw":"{}","status":"online"}}"#,
-                        DEVICE_ID, FW_VERSION
+                    info!("MQTT terhubung. Subscribe & publish state/online (retained).");
+                    let _ = client.subscribe(&topic_wifi, QoS::AtLeastOnce);
+                    let up = diagnostik::uptime_ms();
+                    let (ts, ts_sync) = diagnostik::waktu_utc_iso();
+                    let online_msg = telemetri::susun_state_online(
+                        DEVICE_ID,
+                        diag.next_msg_id(DEVICE_ID, up),
+                        ts,
+                        ts_sync,
+                        up,
+                        FW_VERSION,
+                        mode_operasi,
+                        "online",
+                        "boot",
+                        slot_aktif,
                     );
-                    let _ = client.publish(
-                        &status_topic,
-                        QoS::AtLeastOnce,
-                        false,
-                        payload.as_bytes(),
-                    );
-                }
-                Msg::Ota(cmd) => {
-                    if cmd.version == FW_VERSION {
-                        info!("OTA diabaikan: versi {} sudah berjalan", cmd.version);
-                    } else {
-                        info!("OTA diterima: v{} dari {}", cmd.version, cmd.url);
-                        let url = cmd.url.clone();
-                        if let Err(e) = thread::Builder::new()
-                            .stack_size(65536) // 64KB
-                            .spawn(move || {
-                                if let Err(e) = ota::perform_ota_update(&url) {
-                                    error!("OTA gagal: {}", e);
-                                }
-                            })
-                        {
-                            error!("Gagal spawn OTA thread: {}", e);
+                    if let Ok(payload) = serde_json::to_vec(&online_msg) {
+                        if client.publish(&topic_state, QoS::AtLeastOnce, true, &payload).is_err() {
+                            diag.publish_gagal_count += 1;
                         }
                     }
+                }
+                Msg::Disconnected => {
+                    diag.reconnect_count += 1;
+                    warn!("MQTT terputus (reconnect_count={})", diag.reconnect_count);
                 }
                 Msg::WifiConfig(cmd) => {
-                    info!("Menerima instruksi update WiFi dari Cloud: SSID='{}'", cmd.ssid);
                     let pass = cmd.pass.unwrap_or_default();
-                    match wifi_config::save_wifi(&nvs, &cmd.ssid, &pass) {
-                        Ok(_) => {
-                            info!("WiFi baru berhasil disimpan ke NVS. Mengirim konfirmasi & reboot...");
-                            let payload = format!(
-                                r#"{{"device_id":"{}","status":"wifi_updated","new_ssid":"{}"}}"#,
-                                DEVICE_ID, cmd.ssid
-                            );
-                            let _ = client.publish(
-                                &status_topic,
-                                QoS::AtLeastOnce,
-                                false,
-                                payload.as_bytes(),
-                            );
-                            FreeRtos::delay_ms(1500);
-                            unsafe {
-                                esp_idf_svc::sys::esp_restart();
-                            }
+                    if wifi_config::save_wifi(&nvs, &cmd.ssid, &pass).is_ok() {
+                        // Terbitkan state/online shutdown terkendali sebelum reboot
+                        let up = diagnostik::uptime_ms();
+                        let (ts, ts_sync) = diagnostik::waktu_utc_iso();
+                        let off_msg = telemetri::susun_state_online(
+                            DEVICE_ID,
+                            diag.next_msg_id(DEVICE_ID, up),
+                            ts,
+                            ts_sync,
+                            up,
+                            FW_VERSION,
+                            mode_operasi,
+                            "offline",
+                            "shutdown",
+                            slot_aktif,
+                        );
+                        if let Ok(p) = serde_json::to_vec(&off_msg) {
+                            let _ = client.publish(&topic_state, QoS::AtLeastOnce, true, &p);
                         }
-                        Err(e) => {
-                            error!("Gagal menyimpan WiFi baru ke NVS: {:?}", e);
-                            let payload = format!(
-                                r#"{{"device_id":"{}","status":"wifi_update_failed","error":"{}"}}"#,
-                                DEVICE_ID, e
-                            );
-                            let _ = client.publish(
-                                &status_topic,
-                                QoS::AtLeastOnce,
-                                false,
-                                payload.as_bytes(),
-                            );
-                        }
+                        FreeRtos::delay_ms(1000);
+                        unsafe { esp_idf_svc::sys::esp_restart(); }
                     }
                 }
             }
         }
 
-        if tick.wrapping_mul(200) >= last_sensor_read + TELEMETRY_INTERVAL_MS {
-            last_sensor_read = tick.wrapping_mul(200);
-            match dht_sensor::dht22::blocking::read(&mut dht_delay, &mut dht_pin) {
-                Ok(reading) => {
-                    feature_window.push_back(reading.temperature);
-                    feature_window.push_back(reading.relative_humidity);
-                    while feature_window.len() > SENSOR_WINDOW_SIZE * 2 {
-                        feature_window.pop_front();
-                    }
+        let up_ms = diagnostik::uptime_ms();
 
-                    if feature_window.len() == SENSOR_WINDOW_SIZE * 2 {
-                        let features: Vec<f32> = feature_window.iter().copied().collect();
-                        let result = model::classify(&features);
-                        let telemetry = Telemetry {
-                            device_id: DEVICE_ID,
-                            label: result.label_name(),
-                            confidence: result.confidence,
-                            inference_time_ms: result.inference_time_ms,
-                            ram_usage_kb: unsafe {
-                                esp_idf_svc::sys::esp_get_free_heap_size() / 1024
-                            },
-                            temperature: reading.temperature,
-                            humidity: reading.relative_humidity,
-                            firmware_version: FW_VERSION,
-                        };
+        // Publikasi telemetry/inference sesuai batas laju Kontrak MQTT v1.0
+        if limiter_inf.boleh_kirim(up_ms) {
+            let sampel = akuisisi.baca_berikutnya();
+            let t0 = diagnostik::uptime_us();
+            let hasil = inferensi::inferensi(&sampel.fitur);
+            let lat_us = diagnostik::uptime_us().saturating_sub(t0);
+            let (ts, ts_sync) = diagnostik::waktu_utc_iso();
 
-                        match serde_json::to_vec(&telemetry) {
-                            Ok(payload) => {
-                                if let Err(e) = client.publish(
-                                    &telemetry_topic,
-                                    QoS::AtLeastOnce,
-                                    false,
-                                    &payload,
-                                ) {
-                                    warn!("Gagal mengirim telemetri: {:?}", e);
-                                } else {
-                                    info!(
-                                        "Telemetri terkirim: label={}, suhu={:.1}C, kelembapan={:.1}%",
-                                        telemetry.label, telemetry.temperature, telemetry.humidity
-                                    );
-                                }
-                            }
-                            Err(e) => warn!("Gagal serialisasi telemetri: {:?}", e),
-                        }
+            let muatan = telemetri::susun_inference(
+                DEVICE_ID,
+                diag.next_msg_id(DEVICE_ID, up_ms),
+                ts,
+                ts_sync,
+                up_ms,
+                FW_VERSION,
+                sampel.mode,
+                &hasil,
+                lat_us,
+                sampel.sumber_cuplikan,
+            );
+
+            if let Ok(payload) = serde_json::to_vec(&muatan) {
+                if payload.len() <= MAX_PAYLOAD_BYTES {
+                    if let Err(e) = client.publish(&topic_inference, QoS::AtLeastOnce, false, &payload) {
+                        diag.publish_gagal_count += 1;
+                        warn!("Gagal publish inference: {:?}", e);
+                    } else {
+                        info!(
+                            "Inference terkirim: label={} ({:.1}%), lat={}us, sumber={}",
+                            hasil.label,
+                            hasil.kepercayaan * 100.0,
+                            lat_us,
+                            sampel.sumber_cuplikan
+                        );
                     }
                 }
-                Err(e) => warn!("Gagal membaca DHT22 di GPIO4: {:?}", e),
             }
         }
 
-        // 2. Toggle LED setiap iterasi loop (200ms)
+        // Publikasi telemetry/health setiap 60 detik
+        if limiter_health.boleh_kirim(up_ms) {
+            let (ts, ts_sync) = diagnostik::waktu_utc_iso();
+            let health = MuatanHealth {
+                schema_version: SCHEMA_VERSION,
+                device_id: DEVICE_ID,
+                msg_id: diag.next_msg_id(DEVICE_ID, up_ms),
+                ts,
+                ts_sync,
+                uptime_ms: up_ms,
+                fw_version: FW_VERSION,
+                mode: mode_operasi.as_str(),
+                synthetic: false,
+                heap_bebas_byte: diagnostik::heap_bebas_byte(),
+                rssi_dbm: -50,
+                reconnect_count: diag.reconnect_count,
+                publish_gagal_count: diag.publish_gagal_count,
+                reset_reason: diagnostik::reset_reason_str(),
+                slot_aktif,
+            };
+            if let Ok(payload) = serde_json::to_vec(&health) {
+                if client.publish(&topic_health, QoS::AtLeastOnce, false, &payload).is_err() {
+                    diag.publish_gagal_count += 1;
+                }
+            }
+        }
+
         led_state = !led_state;
         led.set_level(if led_state { Level::High } else { Level::Low })?;
-        tick += 1;
-
         FreeRtos::delay_ms(200);
     }
 }

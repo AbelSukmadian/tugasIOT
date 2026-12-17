@@ -1,0 +1,21 @@
+{
+  "model_id": "P1-D1-v1",
+  "sha256_model_npz": "21662659b038aecb8f108f112f82dfd61b164c0378b14f7943f3222c1a821574",
+  "sha256_model_rs": "54f1b82be42ec1a9f1593ba16ad5a561efe7c002e846de009856e10855691022",
+  "skema_kuantisasi": "int8_simetris_per_lapis",
+  "jumlah_fitur": 432,
+  "jumlah_kelas": 12,
+  "ukuran_bobot_int8_byte": 5184,
+  "ukuran_total_const_flash_byte": 8692,
+  "ukuran_penyangga_kerja_byte": 1776,
+  "anggaran_maks_bobot_byte": 32768,
+  "anggaran_maks_penyangga_byte": 8192,
+  "ambang_selisih_dinyatakan": 0.05,
+  "simulasi_int8_vs_f32": {
+    "selisih_prob_maks": 0.0018200278282165527,
+    "selisih_prob_rata": 9.311317990068346e-05,
+    "jumlah_beda_label": 0,
+    "akurasi_f32_train_ref": 1.0,
+    "akurasi_int8_train_ref": 1.0
+  }
+}
