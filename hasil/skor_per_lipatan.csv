@@ -1,0 +1,6 @@
+lipatan,batch_uji,n_uji,n_kelas_hadir,macro_f1_utama,balanced_acc_utama,akurasi_utama,macro_f1_baseline,balanced_acc_baseline,best_C,best_class_weight
+1,day-1-morning,19,10,0.833333,0.850000,0.894737,0.833333,0.850000,1.0,balanced
+2,day-2-afternoon,10,9,0.703704,0.777778,0.800000,0.703704,0.777778,0.1,balanced
+3,day-2-morning,10,9,1.000000,1.000000,1.000000,0.851852,0.888889,0.1,balanced
+4,day-3-morning,11,11,0.560606,0.636364,0.636364,0.469697,0.545455,0.01,balanced
+5,day-4-afternoon,8,6,0.833333,0.833333,0.750000,0.666667,0.666667,0.01,balanced

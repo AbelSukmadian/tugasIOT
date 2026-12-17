@@ -1,0 +1,799 @@
+use axum::{
+    extract::{DefaultBodyLimit, Multipart, Query, State},
+    http::StatusCode,
+    routing::{get, post},
+    Json, Router,
+};
+use chrono::{DateTime, Utc};
+use rumqttc::{AsyncClient, Event, MqttOptions, Packet, QoS};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sqlx::{FromRow, PgPool};
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::fs;
+use tower_http::{
+    cors::{Any, CorsLayer},
+    services::ServeDir,
+};
+
+const OTA_DIR: &str = "/home/iotRust/tinyml-backend/ota_files";
+const SCHEMA_PATH: &str = "/home/iotRust/tinyml-backend/skema/muatan_v1.0.json";
+const BASE_URL: &str = "https://iotrust.duckdns.org";
+
+#[derive(Clone)]
+struct DeclaredSchema {
+    expected_version: String,
+    max_payload_bytes: usize,
+    common_required: Vec<String>,
+    topic_required: HashMap<String, Vec<String>>,
+}
+
+impl DeclaredSchema {
+    fn load(path: &str) -> Self {
+        let raw = std::fs::read_to_string(path)
+            .unwrap_or_else(|e| panic!("Gagal membaca berkas skema {}: {}", path, e));
+        let v: Value = serde_json::from_str(&raw).expect("Skema JSON tidak sah");
+        let max_payload_bytes = v
+            .get("max_payload_bytes")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(4096) as usize;
+        let defs = v.get("$defs").expect("$defs wajib ada di skema");
+        let expected_version = defs["common"]["properties"]["schema_version"]["const"]
+            .as_str()
+            .unwrap_or("1.0")
+            .to_string();
+
+        let extract_req = |node: &Value| -> Vec<String> {
+            node.get("required")
+                .and_then(|a| a.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|s| s.as_str().map(|x| x.to_string()))
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+
+        let common_required = extract_req(&defs["common"]);
+        let mut topic_required = HashMap::new();
+        for (subtopic, def_key) in [
+            ("telemetry/inference", "telemetry_inference"),
+            ("telemetry/raw", "telemetry_raw"),
+            ("telemetry/health", "telemetry_health"),
+            ("event/alarm", "event_alarm"),
+            ("state/online", "state_online"),
+            ("ota/status", "ota_status"),
+        ] {
+            if let Some(all_of) = defs[def_key].get("allOf").and_then(|x| x.as_array()) {
+                let mut reqs = Vec::new();
+                for item in all_of {
+                    reqs.extend(extract_req(item));
+                }
+                topic_required.insert(subtopic.to_string(), reqs);
+            }
+        }
+
+        Self {
+            expected_version,
+            max_payload_bytes,
+            common_required,
+            topic_required,
+        }
+    }
+}
+
+#[derive(Clone)]
+struct AppState {
+    db: PgPool,
+    mqtt: AsyncClient,
+    schema: Arc<DeclaredSchema>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct LegacyTelemetryRow {
+    device_id: String,
+    label: Option<String>,
+    confidence: f32,
+    inference_time_ms: i32,
+    ram_usage_kb: i32,
+    temperature: Option<f32>,
+    humidity: Option<f32>,
+    firmware_version: Option<String>,
+    recorded_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct InferenceRow {
+    device_id: String,
+    msg_id: String,
+    ts_device: DateTime<Utc>,
+    ts_received: DateTime<Utc>,
+    ts_sync: bool,
+    fw_version: String,
+    mode: String,
+    synthetic: bool,
+    di_luar_rentang: bool,
+    model_id: String,
+    label: Option<String>,
+    label_idx: Option<i32>,
+    skor: Option<Value>,
+    latensi_inferensi_us: i32,
+    sumber_cuplikan: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct DeviceStateRow {
+    device_id: String,
+    tenant: String,
+    status: String,
+    alasan: String,
+    slot_aktif: String,
+    fw_version: String,
+    mode: String,
+    last_seen_utc: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct CounterRow {
+    bucket_hour: DateTime<Utc>,
+    device_id: String,
+    diterima: i64,
+    ditolak: i64,
+    duplikat: i64,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct DeadLetterRow {
+    id: i64,
+    ts_received: DateTime<Utc>,
+    topic: String,
+    alasan: String,
+    expected_schema_ver: String,
+    raw_payload: String,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct AlarmRow {
+    device_id: String,
+    ts_received: DateTime<Utc>,
+    jenis: String,
+    tingkat: String,
+    nilai_pemicu: f64,
+    ambang: f64,
+    pesan: String,
+}
+
+#[derive(Deserialize)]
+struct TelemetryQuery {
+    include_synthetic: Option<bool>,
+    limit: Option<i64>,
+}
+
+#[derive(Serialize)]
+struct LegacyOtaCommand {
+    version: String,
+    url: String,
+}
+
+fn sanitize_text(input: &str, max_len: usize) -> String {
+    input
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | ':' | ',' | '/'))
+        .take(max_len)
+        .collect()
+}
+
+async fn bump_counter(db: &PgPool, device_id: &str, accepted: i64, rejected: i64, dup: i64) {
+    let _ = sqlx::query(
+        "INSERT INTO ingestion_counters (bucket_hour, device_id, diterima, ditolak, duplikat)
+         VALUES (date_trunc('hour', now()), $1, $2, $3, $4)
+         ON CONFLICT (bucket_hour, device_id)
+         DO UPDATE SET
+            diterima = ingestion_counters.diterima + EXCLUDED.diterima,
+            ditolak  = ingestion_counters.ditolak  + EXCLUDED.ditolak,
+            duplikat = ingestion_counters.duplikat + EXCLUDED.duplikat",
+    )
+    .bind(device_id)
+    .bind(accepted)
+    .bind(rejected)
+    .bind(dup)
+    .execute(db)
+    .await;
+}
+
+async fn write_dead_letter(
+    db: &PgPool,
+    topic: &str,
+    device_id: &str,
+    alasan: &str,
+    expected_ver: &str,
+    raw_payload: &str,
+) {
+    let truncated: String = raw_payload.chars().take(8192).collect();
+    let _ = sqlx::query(
+        "INSERT INTO dead_letters (topic, alasan, expected_schema_ver, raw_payload)
+         VALUES ($1, $2, $3, $4)",
+    )
+    .bind(topic)
+    .bind(alasan)
+    .bind(expected_ver)
+    .bind(truncated)
+    .execute(db)
+    .await;
+    bump_counter(db, device_id, 0, 1, 0).await;
+}
+
+async fn handle_iot5_message(
+    db: &PgPool,
+    schema: &DeclaredSchema,
+    topic: &str,
+    payload: &[u8],
+) {
+    // Pola: iot5/{tenant}/{device_id}/{kategori}/{subtopik}
+    let parts: Vec<&str> = topic.split('/').collect();
+    if parts.len() != 5 || parts[0] != "iot5" {
+        return;
+    }
+    let tenant = parts[1];
+    let topic_device_id = parts[2];
+    let subtopic = format!("{}/{}", parts[3], parts[4]);
+
+    // V6: Batas ukuran muatan (tolak tanpa proses sebagian)
+    if payload.len() > schema.max_payload_bytes {
+        let preview = String::from_utf8_lossy(&payload[..payload.len().min(256)]);
+        write_dead_letter(
+            db,
+            topic,
+            topic_device_id,
+            "terlalu_besar",
+            &schema.expected_version,
+            &format!("[{} bytes] {}", payload.len(), preview),
+        )
+        .await;
+        return;
+    }
+
+    let raw_str = String::from_utf8_lossy(payload).to_string();
+
+    // V1: JSON sah
+    let v: Value = match serde_json::from_slice::<Value>(payload) {
+        Ok(val) if val.is_object() => val,
+        _ => {
+            write_dead_letter(
+                db,
+                topic,
+                topic_device_id,
+                "json_tidak_sah",
+                &schema.expected_version,
+                &raw_str,
+            )
+            .await;
+            return;
+        }
+    };
+
+    // V2: schema_version dikenal
+    match v.get("schema_version").and_then(|x| x.as_str()) {
+        Some(ver) if ver == schema.expected_version => {}
+        _ => {
+            write_dead_letter(
+                db,
+                topic,
+                topic_device_id,
+                "versi_tidak_dikenal",
+                &schema.expected_version,
+                &raw_str,
+            )
+            .await;
+            return;
+        }
+    }
+
+    // V3: Medan wajib umum & spesifik subtopik dari skema terdeklarasi
+    for field in &schema.common_required {
+        if v.get(field).is_none() {
+            write_dead_letter(
+                db,
+                topic,
+                topic_device_id,
+                &format!("medan_hilang:{}", field),
+                &schema.expected_version,
+                &raw_str,
+            )
+            .await;
+            return;
+        }
+    }
+    if let Some(reqs) = schema.topic_required.get(&subtopic) {
+        for field in reqs {
+            if v.get(field).is_none() {
+                write_dead_letter(
+                    db,
+                    topic,
+                    topic_device_id,
+                    &format!("medan_hilang:{}", field),
+                    &schema.expected_version,
+                    &raw_str,
+                )
+                .await;
+                return;
+            }
+        }
+    }
+
+    // V4 & V5: Cek tipe medan umum + kecocokan device_id
+    let device_id = match v["device_id"].as_str() {
+        Some(s) => s,
+        None => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    if device_id != topic_device_id {
+        write_dead_letter(db, topic, topic_device_id, "id_tidak_cocok", &schema.expected_version, &raw_str).await;
+        return;
+    }
+
+    let msg_id = match v["msg_id"].as_str() {
+        Some(s) if !s.is_empty() => s,
+        _ => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let ts_str = match v["ts"].as_str() {
+        Some(s) => s,
+        None => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let ts_sync = match v["ts_sync"].as_bool() {
+        Some(b) => b,
+        None => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let ts_device = if ts_sync {
+        match DateTime::parse_from_rfc3339(ts_str) {
+            Ok(dt) => dt.with_timezone(&Utc),
+            Err(_) => {
+                write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                return;
+            }
+        }
+    } else {
+        Utc::now()
+    };
+    let uptime_ms = match v["uptime_ms"].as_i64() {
+        Some(n) if n >= 0 => n,
+        _ => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let fw_version = match v["fw_version"].as_str() {
+        Some(s) => sanitize_text(s, 32),
+        None => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let mode = match v["mode"].as_str() {
+        Some(m @ ("replay" | "live")) => m,
+        _ => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+    let synthetic = match v["synthetic"].as_bool() {
+        Some(b) => b,
+        None => {
+            write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+            return;
+        }
+    };
+
+    match subtopic.as_str() {
+        "telemetry/inference" => {
+            let model_id = match v["model_id"].as_str() {
+                Some(s) => sanitize_text(s, 64),
+                None => {
+                    write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                    return;
+                }
+            };
+            let model_sha256 = match v["model_sha256"].as_str() {
+                Some(s) if s.len() == 64 => s,
+                _ => {
+                    write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                    return;
+                }
+            };
+            let tugas = match v["tugas"].as_str() {
+                Some(s @ ("klasifikasi" | "regresi")) => s,
+                _ => {
+                    write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                    return;
+                }
+            };
+            let latensi = match v["latensi_inferensi_us"].as_i64() {
+                Some(n) => n as i32,
+                None => {
+                    write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                    return;
+                }
+            };
+            let sumber_cuplikan = match v["sumber_cuplikan"].as_str() {
+                Some(s) => sanitize_text(s, 128),
+                None => {
+                    write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                    return;
+                }
+            };
+            let label = v["label"].as_str().map(|s| sanitize_text(s, 64));
+            let label_idx = v["label_idx"].as_i64().map(|n| n as i32);
+            let skor = if v["skor"].is_null() { None } else { Some(v["skor"].clone()) };
+            let nilai = if v["nilai"].is_null() { None } else { Some(v["nilai"].clone()) };
+            let nilai_satuan = v["nilai_satuan"].as_str().map(|s| sanitize_text(s, 16));
+
+            // V8: Cek rentang numerik
+            let mut out_of_range = latensi < 0;
+            if let Some(Value::Array(arr)) = &skor {
+                if arr.iter().any(|x| x.as_f64().map(|f| !(0.0..=1.0).contains(&f)).unwrap_or(true)) {
+                    out_of_range = true;
+                }
+            }
+
+            let res = sqlx::query(
+                "INSERT INTO telemetry_inference (
+                    schema_version, device_id, msg_id, ts_device, ts_sync, uptime_ms,
+                    fw_version, mode, synthetic, di_luar_rentang,
+                    model_id, model_sha256, tugas, label, label_idx, skor, nilai, nilai_satuan,
+                    latensi_inferensi_us, sumber_cuplikan
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+                 ON CONFLICT (device_id, msg_id) DO NOTHING",
+            )
+            .bind(&schema.expected_version)
+            .bind(device_id)
+            .bind(msg_id)
+            .bind(ts_device)
+            .bind(ts_sync)
+            .bind(uptime_ms)
+            .bind(&fw_version)
+            .bind(mode)
+            .bind(synthetic)
+            .bind(out_of_range)
+            .bind(&model_id)
+            .bind(model_sha256)
+            .bind(tugas)
+            .bind(label)
+            .bind(label_idx)
+            .bind(skor)
+            .bind(nilai)
+            .bind(nilai_satuan)
+            .bind(latensi)
+            .bind(&sumber_cuplikan)
+            .execute(db)
+            .await;
+
+            match res {
+                Ok(r) if r.rows_affected() == 0 => {
+                    // V7: Duplikat dibuang & dicatat di penghitung duplikat
+                    bump_counter(db, device_id, 0, 0, 1).await;
+                }
+                Ok(_) => {
+                    bump_counter(db, device_id, 1, 0, 0).await;
+                    let _ = sqlx::query(
+                        "UPDATE device_states SET fw_version = $1, mode = $2, last_seen_utc = now(), updated_at = now()
+                         WHERE device_id = $3",
+                    )
+                    .bind(&fw_version)
+                    .bind(mode)
+                    .bind(device_id)
+                    .execute(db)
+                    .await;
+                }
+                Err(e) => eprintln!("DB insert telemetry_inference error: {e}"),
+            }
+        }
+        "telemetry/health" => {
+            let heap = match v["heap_bebas_byte"].as_i64() { Some(n) if n >= 0 => n as i32, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let rssi = match v["rssi_dbm"].as_i64() { Some(n) => n as i32, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let reconn = v["reconnect_count"].as_i64().unwrap_or(0) as i32;
+            let pub_fail = v["publish_gagal_count"].as_i64().unwrap_or(0) as i32;
+            let reset_reason = sanitize_text(v["reset_reason"].as_str().unwrap_or("UNKNOWN"), 64);
+            let slot_aktif = match v["slot_aktif"].as_str() { Some(s @ ("A" | "B")) => s, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+
+            let res = sqlx::query(
+                "INSERT INTO telemetry_health (
+                    schema_version, device_id, msg_id, ts_device, ts_sync, uptime_ms,
+                    fw_version, mode, synthetic, heap_bebas_byte, rssi_dbm,
+                    reconnect_count, publish_gagal_count, reset_reason, slot_aktif
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+                 ON CONFLICT (device_id, msg_id) DO NOTHING",
+            )
+            .bind(&schema.expected_version).bind(device_id).bind(msg_id).bind(ts_device).bind(ts_sync)
+            .bind(uptime_ms).bind(&fw_version).bind(mode).bind(synthetic)
+            .bind(heap).bind(rssi).bind(reconn).bind(pub_fail).bind(&reset_reason).bind(slot_aktif)
+            .execute(db).await;
+
+            match res {
+                Ok(r) if r.rows_affected() == 0 => bump_counter(db, device_id, 0, 0, 1).await,
+                Ok(_) => bump_counter(db, device_id, 1, 0, 0).await,
+                Err(e) => eprintln!("DB insert telemetry_health error: {e}"),
+            }
+        }
+        "state/online" => {
+            let status = match v["status"].as_str() { Some(s @ ("online" | "offline")) => s, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let alasan = match v["alasan"].as_str() { Some(s @ ("boot" | "shutdown" | "will")) => s, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let slot_aktif = match v["slot_aktif"].as_str() { Some(s @ ("A" | "B")) => s, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+
+            let _ = sqlx::query(
+                "INSERT INTO device_states (device_id, tenant, status, alasan, slot_aktif, fw_version, mode, last_seen_utc, updated_at)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,now(),now())
+                 ON CONFLICT (device_id) DO UPDATE SET
+                   status = EXCLUDED.status,
+                   alasan = EXCLUDED.alasan,
+                   slot_aktif = EXCLUDED.slot_aktif,
+                   fw_version = EXCLUDED.fw_version,
+                   mode = EXCLUDED.mode,
+                   last_seen_utc = now(),
+                   updated_at = now()",
+            )
+            .bind(device_id).bind(tenant).bind(status).bind(alasan).bind(slot_aktif).bind(&fw_version).bind(mode)
+            .execute(db).await;
+            bump_counter(db, device_id, 1, 0, 0).await;
+        }
+        "event/alarm" => {
+            let jenis = match v["jenis"].as_str() { Some(s) => sanitize_text(s, 32), None => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let tingkat = match v["tingkat"].as_str() { Some(s @ ("info" | "peringatan" | "kritis")) => s, _ => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let nilai_pemicu = match v["nilai_pemicu"].as_f64() { Some(n) => n, None => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let ambang = match v["ambang"].as_f64() { Some(n) => n, None => { write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await; return; } };
+            let pesan = sanitize_text(v["pesan"].as_str().unwrap_or(""), 200);
+
+            let res = sqlx::query(
+                "INSERT INTO events_alarm (schema_version, device_id, msg_id, ts_device, fw_version, mode, synthetic, jenis, tingkat, nilai_pemicu, ambang, pesan)
+                 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+                 ON CONFLICT (device_id, msg_id) DO NOTHING",
+            )
+            .bind(&schema.expected_version).bind(device_id).bind(msg_id).bind(ts_device).bind(&fw_version)
+            .bind(mode).bind(synthetic).bind(&jenis).bind(tingkat).bind(nilai_pemicu).bind(ambang).bind(&pesan)
+            .execute(db).await;
+
+            match res {
+                Ok(r) if r.rows_affected() == 0 => bump_counter(db, device_id, 0, 0, 1).await,
+                Ok(_) => bump_counter(db, device_id, 1, 0, 0).await,
+                Err(e) => eprintln!("DB insert events_alarm error: {e}"),
+            }
+        }
+        "ota/status" => {
+            let campaign_id = sanitize_text(v["campaign_id"].as_str().unwrap_or(""), 64);
+            let state = sanitize_text(v["state"].as_str().unwrap_or(""), 32);
+            let state_prev = v["state_sebelumnya"].as_str().map(|s| sanitize_text(s, 32));
+            let alasan = v["alasan"].as_str().map(|s| sanitize_text(s, 64));
+            let chunk_rx = v["chunk_diterima"].as_i64().unwrap_or(0) as i32;
+            let chunk_tot = v["chunk_total"].as_i64().unwrap_or(0) as i32;
+            let fw_run = sanitize_text(v["fw_version_berjalan"].as_str().unwrap_or(&fw_version), 32);
+            let fw_tgt = v["fw_version_sasaran"].as_str().map(|s| sanitize_text(s, 32));
+            let slot_act = sanitize_text(v["slot_aktif"].as_str().unwrap_or("A"), 4);
+            let slot_tgt = v["slot_sasaran"].as_str().map(|s| sanitize_text(s, 4));
+
+            let res = sqlx::query(
+                "INSERT INTO ota_status_log (
+                    campaign_id, device_id, msg_id, ts_device, state, state_sebelumnya, alasan,
+                    chunk_diterima, chunk_total, fw_version_berjalan, fw_version_sasaran, slot_aktif, slot_sasaran
+                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+                 ON CONFLICT (device_id, msg_id) DO NOTHING",
+            )
+            .bind(&campaign_id).bind(device_id).bind(msg_id).bind(ts_device).bind(&state).bind(state_prev)
+            .bind(&alasan).bind(chunk_rx).bind(chunk_tot).bind(&fw_run).bind(fw_tgt).bind(&slot_act).bind(slot_tgt)
+            .execute(db).await;
+
+            let _ = sqlx::query(
+                "UPDATE ota_campaigns SET state_terakhir = $1, alasan_terakhir = $2, chunk_diterima = $3, updated_at = now()
+                 WHERE campaign_id = $4",
+            )
+            .bind(&state).bind(&alasan).bind(chunk_rx).bind(&campaign_id)
+            .execute(db).await;
+
+            match res {
+                Ok(r) if r.rows_affected() == 0 => bump_counter(db, device_id, 0, 0, 1).await,
+                Ok(_) => bump_counter(db, device_id, 1, 0, 0).await,
+                Err(e) => eprintln!("DB insert ota_status_log error: {e}"),
+            }
+        }
+        _ => {}
+    }
+}
+
+#[tokio::main]
+async fn main() {
+    dotenvy::dotenv().ok();
+    let schema = Arc::new(DeclaredSchema::load(SCHEMA_PATH));
+    let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL is required");
+    let pool = PgPool::connect(&db_url).await.expect("database connection failed");
+
+    let mut opts = MqttOptions::new(
+        "backend_5c_ingestor",
+        std::env::var("MQTT_HOST").expect("MQTT_HOST is required"),
+        1883,
+    );
+    opts.set_credentials(
+        std::env::var("MQTT_USER").expect("MQTT_USER is required"),
+        std::env::var("MQTT_PASS").expect("MQTT_PASS is required"),
+    );
+    opts.set_keep_alive(Duration::from_secs(30));
+
+    let (mqtt_client, mut eventloop) = AsyncClient::new(opts, 64);
+    for topic_filter in [
+        "iot5/+/+/telemetry/#",
+        "iot5/+/+/event/#",
+        "iot5/+/+/state/#",
+        "iot5/+/+/ota/#",
+    ] {
+        mqtt_client
+            .subscribe(topic_filter, QoS::AtLeastOnce)
+            .await
+            .expect("MQTT subscription failed");
+    }
+
+    let db_clone = pool.clone();
+    let schema_clone = schema.clone();
+    tokio::spawn(async move {
+        loop {
+            match eventloop.poll().await {
+                Ok(Event::Incoming(Packet::Publish(p))) => {
+                    if p.topic.starts_with("iot5/") {
+                        handle_iot5_message(&db_clone, &schema_clone, &p.topic, &p.payload).await;
+                    }
+                }
+                Ok(_) => {}
+                Err(e) => {
+                    eprintln!("MQTT error: {e:?}");
+                    tokio::time::sleep(Duration::from_secs(3)).await;
+                }
+            }
+        }
+    });
+
+    let state = AppState {
+        db: pool,
+        mqtt: mqtt_client,
+        schema,
+    };
+
+    let app = Router::new()
+        .route("/api/telemetry", get(get_legacy_telemetry))
+        .route("/api/ota/upload", post(upload_legacy_ota))
+        .route("/api/v1/telemetry", get(get_v1_telemetry))
+        .route("/api/v1/devices", get(get_devices))
+        .route("/api/v1/ingestion/stats", get(get_ingestion_stats))
+        .route("/api/v1/dead-letters", get(get_dead_letters))
+        .route("/api/v1/alarms", get(get_alarms))
+        .nest_service("/ota", ServeDir::new(OTA_DIR))
+        .with_state(state)
+        .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any))
+        .layer(DefaultBodyLimit::max(20 * 1024 * 1024));
+
+    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080")
+        .await
+        .expect("could not bind HTTP listener");
+    axum::serve(listener, app).await.expect("HTTP server failed");
+}
+
+async fn get_legacy_telemetry(State(state): State<AppState>) -> Result<Json<Vec<LegacyTelemetryRow>>, StatusCode> {
+    let rows = sqlx::query_as::<_, LegacyTelemetryRow>(
+        "SELECT device_id, label, confidence, inference_time_ms, ram_usage_kb, temperature, humidity, firmware_version, recorded_at
+         FROM telemetry ORDER BY recorded_at DESC LIMIT 20",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn get_v1_telemetry(
+    State(state): State<AppState>,
+    Query(q): Query<TelemetryQuery>,
+) -> Result<Json<Vec<InferenceRow>>, StatusCode> {
+    let include_syn = q.include_synthetic.unwrap_or(false);
+    let limit = q.limit.unwrap_or(50).clamp(1, 500);
+    let rows = sqlx::query_as::<_, InferenceRow>(
+        "SELECT device_id, msg_id, ts_device, ts_received, ts_sync, fw_version, mode, synthetic, di_luar_rentang,
+                model_id, label, label_idx, skor, latensi_inferensi_us, sumber_cuplikan
+         FROM telemetry_inference
+         WHERE ($1 = TRUE OR synthetic = FALSE)
+         ORDER BY ts_received DESC LIMIT $2",
+    )
+    .bind(include_syn)
+    .bind(limit)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn get_devices(State(state): State<AppState>) -> Result<Json<Vec<DeviceStateRow>>, StatusCode> {
+    let rows = sqlx::query_as::<_, DeviceStateRow>(
+        "SELECT device_id, tenant, status, alasan, slot_aktif, fw_version, mode, last_seen_utc
+         FROM device_states ORDER BY device_id ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn get_ingestion_stats(State(state): State<AppState>) -> Result<Json<Value>, StatusCode> {
+    let rows = sqlx::query_as::<_, CounterRow>(
+        "SELECT bucket_hour, device_id, diterima, ditolak, duplikat
+         FROM ingestion_counters ORDER BY bucket_hour DESC, device_id ASC LIMIT 100",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    let tot_acc: i64 = rows.iter().map(|r| r.diterima).sum();
+    let tot_rej: i64 = rows.iter().map(|r| r.ditolak).sum();
+    let tot_dup: i64 = rows.iter().map(|r| r.duplikat).sum();
+    Ok(Json(json!({
+        "schema_version": state.schema.expected_version,
+        "total": { "diterima": tot_acc, "ditolak": tot_rej, "duplikat": tot_dup },
+        "per_jam": rows
+    })))
+}
+
+async fn get_dead_letters(State(state): State<AppState>) -> Result<Json<Vec<DeadLetterRow>>, StatusCode> {
+    let rows = sqlx::query_as::<_, DeadLetterRow>(
+        "SELECT id, ts_received, topic, alasan, expected_schema_ver, raw_payload
+         FROM dead_letters ORDER BY id DESC LIMIT 50",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn get_alarms(State(state): State<AppState>) -> Result<Json<Vec<AlarmRow>>, StatusCode> {
+    let rows = sqlx::query_as::<_, AlarmRow>(
+        "SELECT device_id, ts_received, jenis, tingkat, nilai_pemicu, ambang, pesan
+         FROM events_alarm ORDER BY id DESC LIMIT 50",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn upload_legacy_ota(
+    State(state): State<AppState>,
+    mut multipart: Multipart,
+) -> Result<Json<Value>, StatusCode> {
+    let mut device_id = String::new();
+    let mut version = String::new();
+    let mut file_bytes: Option<Vec<u8>> = None;
+    while let Some(field) = multipart.next_field().await.map_err(|_| StatusCode::BAD_REQUEST)? {
+        match field.name().unwrap_or("") {
+            "device_id" => device_id = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?.trim().to_string(),
+            "version" => version = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?.trim().to_string(),
+            "file" => file_bytes = Some(field.bytes().await.map_err(|_| StatusCode::BAD_REQUEST)?.to_vec()),
+            _ => {}
+        }
+    }
+    if device_id.is_empty() || version.is_empty() || !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    let bytes = file_bytes.ok_or(StatusCode::BAD_REQUEST)?;
+    let filename = format!("{}.bin", version.trim_end_matches(".bin"));
+    let path = format!("{OTA_DIR}/{filename}");
+    fs::write(&path, &bytes).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let url = format!("{BASE_URL}/ota/{filename}");
+    let payload = serde_json::to_vec(&LegacyOtaCommand { version: version.clone(), url: url.clone() }).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let topic = format!("esp32/{device_id}/ota/command");
+    state.mqtt.publish(&topic, QoS::AtLeastOnce, false, payload).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(json!({ "status": "ok", "url": url, "topic": topic })))
+}
