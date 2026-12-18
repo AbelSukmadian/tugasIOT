@@ -1,0 +1,122 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.90]{helvet}
+\usepackage{courier}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx,longtable}
+\usepackage[table]{xcolor}
+\usepackage{caption,enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+
+\title{Laporan Penugasan Kolaboratif Teknologi IoT\\
+\large Sistem IoT Terintegrasi untuk Inferensi Sensor Gas (Dataset D2 Drift -- 5A \& 5C)}
+\author{Abel Sukmadian -- Kelompok \texttt{g01}}
+\date{18 Desember 2026}
+
+\begin{document}
+\maketitle
+
+\section{Ringkasan}
+Laporan ini mendokumentasikan perancangan, implementasi, dan verifikasi sistem IoT ujung ke ujung untuk inferensi sensor gas berbasis \textbf{ESP32-S3 (Embedded Rust Jalur B: \texttt{std} di atas ESP-IDF)} dan platform cloud di Azure VM (\texttt{iotrust.duckdns.org}) yang mencakup Mosquitto MQTT dengan ACL, layanan ingestion Rust Axum + PostgreSQL, dasbor pemantauan D1--D6, protokol OTA 10-keadaan berbasis potongan MQTT, serta pembangkit laporan PDF otomatis berbasis gnuplot dan \LaTeX{}. Pekerjaan pemodelan mengikuti Tugas \textbf{P2} atas himpunan data \textbf{D2 --- Gas Sensor Array Drift Dataset at Different Concentrations} \cite{uci_d2,vergara2012,rodriguez2014}.
+
+\section{Data dan Pembagiannya}
+Himpunan data D2 diunduh langsung dari UCI Machine Learning Repository (\texttt{DOI: 10.24432/C5MK6M}, lisensi CC BY 4.0) \cite{uci_d2}. Verifikasi mandiri oleh \texttt{py/muat\_d2.py} (tercatat di \texttt{data/kartu\_data\_D2.md} dan \texttt{data/checksums\_D2.sha256}) menghasilkan \textbf{13.910 instans}, \textbf{128 fitur} (16 sensor $\times$ 8 fitur), \textbf{6 kelas gas} (\texttt{etanol}, \texttt{etilena}, \texttt{amonia}, \texttt{asetaldehida}, \texttt{aseton}, \texttt{toluena}), \textbf{10 batch} (bulan ke-1 sampai ke-36), dan \textbf{0 baris rusak}.
+
+Untuk mencegah kebocoran waktu dan kebocoran penskalaan:
+\begin{itemize}[noitemsep]
+  \item Himpunan uji akhir dibekukan pada \texttt{hasil/manifes\_uji\_D2.json} (\texttt{batch\_latih=[1..7]} = 9.546 baris; \texttt{batch\_uji=[8,9,10]} = 4.364 baris; \texttt{seed=20262027}) dan di-commit tersendiri (\texttt{24a58c6}) \emph{sebelum} commit kode pelatihan (\texttt{71aca05}).
+  \item Penskalaan (\texttt{FoldScaler} pada \texttt{py/praproses\_d2.py}) dihitung \emph{hanya} dari lipatan latih; uji unit \texttt{T-VAL-03} lulus.
+  \item Evaluasi memakai protokol \textbf{arah maju menurut bulan} (\texttt{B1..Bk $\rightarrow$ B(k+1)} untuk $k=1\dots 9$) disertai kurva pergeseran murni dari \texttt{B1} saja.
+\end{itemize}
+
+\section{Metode}
+\subsection{Pemodelan Python, Kuantisasi, dan Firmware Rust}
+Pelatihan (\texttt{py/latih\_d2.py}, konfigurasi \texttt{py/konfigurasi\_d2.yaml}) membandingkan garis dasar Regresi Logistik ($C=1{,}0$) terhadap model utama yang disetel melalui validasi arah maju bersarang (\emph{nested forward CV}). Anggaran memori ditetapkan sebelum pelatihan: bobot maks 16.384 byte, penyangga kerja maks 4.096 byte, ambang selisih keluaran papan terhadap Python $0{,}05$.
+
+Bobot terlatih (\texttt{hasil/model\_P2.npz}) dikuantisasi simetris \texttt{int8} dan dibangkitkan otomatis menjadi \texttt{src/model.rs} oleh \texttt{tools/ekspor\_bobot\_d2.py} (ukuran bobot \textbf{768 byte} $\le 16.384$ byte; hash deterministik \texttt{hasil/model\_rs.sha256}). Firmware Rust menggunakan \textbf{Jalur B (\texttt{std} + ESP-IDF)} \cite{esp_rust_book,espidf_ota} dengan pemisahan modul \texttt{akuisisi.rs}, \texttt{inferensi.rs} (tanpa dependensi jaringan), \texttt{telemetri.rs}, \texttt{ota.rs} (10 keadaan), \texttt{jaringan.rs} (Wi-Fi NVS/Portal, SNTP, MQTT LWT \cite{mqtt5}), dan \texttt{diagnostik.rs}.
+
+\subsection{Platform Cloud 5C dan Laporan Otomatis}
+Platform pada Azure VM (\texttt{platform/ingestion/main.rs}, \texttt{platform/basisdata/skema.sql}) memvalidasi setiap muatan terhadap skema formal \texttt{platform/skema/muatan\_v1.0.json} (V1--V8), membuang duplikat QoS 1 melalui \texttt{UNIQUE(device\_id, msg\_id)} di PostgreSQL, menyimpan muatan tidak sah utuh ke tabel surat mati (\texttt{dead\_letters}), dan memisahkan data \texttt{synthetic=true} dari kueri laporan akhir. Rantai laporan otomatis dijalankan satu perintah melalui \texttt{laporan\_otomatis/jalankan.sh} tanpa \texttt{shell-escape}.
+
+\section{Hasil}
+\begin{table}[htbp]
+  \centering
+  \caption{Ringkasan hasil pelatihan D2 (sumber: \texttt{hasil/metrik\_baseline\_D2.json}, \texttt{hasil/metrik\_utama\_D2.json}, \texttt{hasil/dampak\_kuantisasi\_D2.json}).}
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    Evaluasi & Macro-F1 & Balanced Accuracy \\
+    \midrule
+    Garis Dasar (\texttt{B1..Bk $\rightarrow$ B(k+1)}, 9 lipatan) & $0{,}7879 \pm 0{,}1001$ & $0{,}8382 \pm 0{,}0758$ \\
+    Model Utama Nested Forward CV (9 lipatan) & $0{,}7745 \pm 0{,}0933$ & $0{,}8277 \pm 0{,}0732$ \\
+    Himpunan Uji Beku (\texttt{B1--B7 $\rightarrow$ B8--B10}, $n=4.364$) & $0{,}6729$ & $0{,}6547$ \\
+    Drift Murni (Latih \texttt{B1} $\rightarrow$ Uji \texttt{B2} / \texttt{B9} / \texttt{B10}) & $0{,}6660$ / $0{,}1702$ / $0{,}2530$ & -- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{gbr/skor_per_lipatan.pdf}
+  \caption[Kinerja D2 terhadap jarak bulan]{Kinerja model D2 terhadap jarak bulan dari Batch 1. Sumber data: \texttt{dat/skor\_per\_lipatan\_D2.dat}; skrip: \texttt{gnuplot/skor\_per\_lipatan.gp}.}
+  \label{gbr:skorlipatan}
+\end{figure}
+
+Pada uji kesetaraan 100 vektor acuan dari sisi uji beku \texttt{B8--B10} (\texttt{hasil/vektor\_acuan\_D2.csv}), kode inferensi Rust murni (\texttt{src/inferensi.rs} + \texttt{src/model.rs}) mencapai selisih probabilitas maksimum \textbf{0,010339} ($\le 0{,}05$), selisih rata-rata \textbf{0,001308}, dan \textbf{1/100} perbedaan label pada batas keputusan. Kompilasi firmware target ESP32-S3 (\texttt{cargo check}) lulus dengan 0 galat.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{gbr/ota_timeline.pdf}
+  \caption[Diagram waktu skenario OTA]{Diagram waktu transisi keadaan skenario OTA \texttt{T-OTA-01} s/d \texttt{T-OTA-05}. Sumber data: \texttt{dat/ota\_timeline.dat}; skrip: \texttt{gnuplot/ota\_timeline.gp}.}
+  \label{gbr:otatimeline}
+\end{figure}
+
+\section{Pengujian dan Bukti}
+\begin{longtable}{@{}p{2.2cm}p{5.8cm}p{4.8cm}p{1.8cm}@{}}
+\caption{Matriks Pengujian Ringkas (Lampiran C).}\\
+\toprule
+Kode & Yang Diuji & Berkas Bukti & Status \\
+\midrule
+\endfirsthead
+\toprule
+Kode & Yang Diuji & Berkas Bukti & Status \\
+\midrule
+\endhead
+T-DAT-01..03 & Hash SHA-256 D2, 13.910 baris, 6 gas & \texttt{data/kartu\_data\_D2.md} & LULUS \\
+T-VAL-01..04 & Manifes beku sebelum tuning, anti-leakage, 2x seed identik & \texttt{hasil/manifes\_uji\_D2.json}, git \texttt{24a58c6} & LULUS \\
+T-MOD-01..03 & Garis dasar, skor per lipatan, bobot 768B $\le$ 16KB & \texttt{hasil/skor\_per\_lipatan\_D2.csv} & LULUS \\
+T-INF-01..02 & 100 vektor acuan B8--B10 (kode Rust murni) & \texttt{hasil/vektor\_acuan\_D2.csv} & LULUS* \\
+T-INF-03 & Latensi $\ge 1000$x di papan fisik ESP32-S3 & \texttt{src/main.rs} (siap flash) & BELUM \\
+T-ING-01..05 & 5 kelas penolakan DLQ & \texttt{hasil/surat\_mati\_contoh.csv} & LULUS \\
+T-MQTT-04 & Deduplikasi QoS 1 sesi diputus (10/15 unik, +5 dup) & \texttt{hasil/bukti\_dedup.log} & LULUS \\
+T-OTA-01..07 & 7 skenario OTA (simulasi FSM + broker/DB nyata) & \texttt{hasil/ota\_status\_T-OTA-0*.log} & LULUS* \\
+T-REP-01..03 & Rantai PDF 1 perintah, 2x \texttt{stat.json} identik & \texttt{laporan\_otomatis/jalankan.sh} & LULUS \\
+T-SEC-01..04 & Sanitasi \LaTeX{}/shell, \texttt{-no-shell-escape}, rotasi kredensial & \texttt{tools/bangkit\_nilai.py}, \texttt{README.md} & LULUS \\
+T-LIV-01, I2, I6 & Mode \texttt{live} sensor gas fisik, sesi 30 mnt, uji cabut daya & \texttt{dok/catatan\_kalibrasi.md} & BELUM \\
+\bottomrule
+\end{longtable}
+
+\section{Keterbatasan dan Butir Belum Selesai}
+Sesuai aturan integritas I3 dan I6, butir berikut bertanda \textbf{[PERLU VERIFIKASI]}:
+\begin{enumerate}[noitemsep]
+  \item \textbf{Pengukuran langsung pada papan fisik ESP32-S3 (\texttt{T-INF-03}, \texttt{T-OTA-05} watchdog hardware, \texttt{I2} 30 menit, \texttt{I6}) [PERLU VERIFIKASI]}: papan ESP32-S3 belum terhubung via USB saat laporan ini dibangkitkan. Kode uji serial 100 vektor, benchmark 1.000x, dan klien OTA 10-keadaan sudah terkompilasi bersih untuk target ESP32-S3 dan siap dijalankan segera saat papan dicolok.
+  \item \textbf{Mode \texttt{live} dengan larik sensor gas fisik (\texttt{T-LIV-01}) [PERLU VERIFIKASI]}: perangkat keras larik sensor gas dan ADC eksternal belum tersedia; modul \texttt{src/akuisisi.rs} telah menyiapkan jalur \texttt{ModeOperasi::Live}.
+  \item \textbf{Pembandingan antarperangkat (Tabel 12.1) [PERLU VERIFIKASI]}: baru terdapat 1 perangkat terdaftar (\texttt{g01-b01}).
+\end{enumerate}
+
+\section{Pernyataan Integritas}
+Kami yang bertanda tangan di bawah ini menyatakan:
+\begin{enumerate}[noitemsep]
+  \item Pembagian kerja yang sebenarnya: Abel Sukmadian mengerjakan seluruh komponen 5A (data D2, pelatihan Python, kuantisasi, firmware Rust) dan 5C (platform Azure VM, dasbor, OTA server, laporan otomatis).
+  \item Seluruh angka kinerja pada laporan ini berasal dari pengujian yang tercatat beserta berkas sumber keluarannya, bukan dari ingatan atau tangkapan layar.
+  \item Daftar pekerjaan yang belum selesai (pengujian langsung papan fisik USB dan sensor gas fisik Mode \texttt{live}) telah dilaporkan secara terbuka pada Bagian Keterbatasan.
+  \item Seluruh pernyataan yang belum dapat diverifikasi pada perangkat keras fisik telah ditandai eksplisit sebagai \texttt{[PERLU VERIFIKASI]} beserta alasannya.
+  \item Arsip ini tidak memuat kredensial, token, maupun kunci privat aktif. Kredensial MQTT lama (\texttt{esp32\_device}) yang pernah ter-commit pada tahap awal telah dicabut, diganti dengan akun dan kata sandi acak baru (\texttt{g01-b01} dan \texttt{backend\_5c}) disertai ACL Mosquitto, serta dicatat pada \texttt{README.md}.
+\end{enumerate}
+
+\bibliographystyle{unsrtnat}
+\bibliography{referensi}
+\end{document}

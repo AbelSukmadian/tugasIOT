@@ -1,0 +1,42 @@
+{
+  "baris_dikecualikan": 11,
+  "baris_dipakai": 0,
+  "jumlah_perangkat": 1,
+  "kampanye_ota": {
+    "berhasil": 2,
+    "gagal": 3,
+    "rollback": 2,
+    "total": 7
+  },
+  "kelatenan_ms": {
+    "maksimum": 0.0,
+    "median": 0.0,
+    "n": 0,
+    "p95": 0.0
+  },
+  "kesehatan_penerimaan": {
+    "laju_penolakan_persen": 8.93,
+    "pesan_diterima": 51,
+    "pesan_ditolak": 5,
+    "pesan_duplikat": 6,
+    "rincian_alasan_tolak": {
+      "id_tidak_cocok": 1,
+      "json_tidak_sah": 1,
+      "medan_hilang:msg_id": 1,
+      "terlalu_besar": 1,
+      "versi_tidak_dikenal": 1
+    }
+  },
+  "ketersediaan_perangkat": {
+    "catatan": "Ketersediaan penuh 30 menit menanti sesi integrasi papan fisik I2 [PERLU VERIFIKASI].",
+    "jumlah_perangkat_terdaftar": 1
+  },
+  "pembandingan_antarperangkat": {
+    "jumlah_pembandingan": 0,
+    "status": "Belum dilakukan (baru 1 perangkat terdaftar g01-b01; syarat uji >= 2 perangkat)."
+  },
+  "periode_akhir": "2026-12-31",
+  "periode_awal": "2026-12-01",
+  "sebaran_hasil_inferensi": {},
+  "versi_pembangkit": "1.0.0"
+}

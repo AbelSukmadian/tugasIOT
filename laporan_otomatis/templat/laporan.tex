@@ -1,0 +1,55 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.90]{helvet}
+\usepackage{courier}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx}
+\usepackage[hidelinks]{hyperref}
+
+\IfFileExists{nilai.tex}{\input{nilai}}{\input{templat/nilai_contoh}}
+
+\title{Laporan Otomatis Platform IoT5 (Kelas 5C)\\
+\large Sistem Inferensi Sensor Gas (Dataset D2 Drift)}
+\author{Platform Otomatis IoT5 — Tenant \texttt{g01}}
+\date{\periodeAwal{} s/d \periodeAkhir{}}
+
+\begin{document}
+\maketitle
+
+\section*{Metadata Laporan}
+\begin{tabularx}{\textwidth}{@{}p{5.4cm}X@{}}
+\toprule
+Periode data & \periodeAwal{} sampai \periodeAkhir{} \\
+Dibangkitkan pada & \waktuBangkit{} \\
+Versi pembangkit & \versiPembangkit{} \\
+Jumlah perangkat terdaftar & \jumlahPerangkat{} \\
+Baris masuk perhitungan & \barisDipakai{} \\
+Baris dikecualikan & \barisDikecualikan{} (sintetis dan/atau di luar rentang) \\
+SHA-256 \texttt{stat.json} & \texttt{\hashStat{}} \\
+\bottomrule
+\end{tabularx}
+
+\section{Kesehatan Penerimaan}
+Pada periode ini platform menerima \pesanDiterima{} pesan, menolak \pesanDitolak{} pesan ke tabel surat mati (\texttt{dead\_letters}), dan membuang \pesanDuplikat{} duplikat melalui batasan keunikan basis data; laju penolakan adalah \lajuPenolakan{}\%.
+
+\section{Kelatenan Ujung ke Ujung}
+Kelatenan ujung ke ujung atas data nyata tersaring tercatat dengan median \latensiMedian{} ms, persentil ke-95 sebesar \latensiPsembilanlima{} ms, dan maksimum \latensiMaks{} ms.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{gbr/latensi_cdf.pdf}
+  \caption[CDF Kelatenan]{Distribusi kumulatif kelatenan ujung ke ujung. Sumber data: \texttt{dat/latensi\_cdf.dat}; skrip: \texttt{gnuplot/latensi\_cdf.gp}.}
+\end{figure}
+
+\section{Ringkasan Kampanye OTA}
+Tercatat \kampanyeOtaTotal{} kampanye OTA pada log status: \kampanyeOtaBerhasil{} berhasil (\texttt{CONFIRMED}), \kampanyeOtaRollback{} melakukan pemulihan (\texttt{ROLLED\_BACK}), dan \kampanyeOtaGagal{} berhenti di \texttt{FAILED}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.78\textwidth]{gbr/ota_timeline.pdf}
+  \caption[Diagram Waktu Kampanye OTA]{Diagram waktu transisi keadaan skenario OTA. Sumber data: \texttt{dat/ota\_timeline.dat}; skrip: \texttt{gnuplot/ota\_timeline.gp}.}
+\end{figure}
+
+\end{document}
