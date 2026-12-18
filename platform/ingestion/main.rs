@@ -1,6 +1,7 @@
 use axum::{
     extract::{DefaultBodyLimit, Multipart, Query, State},
-    http::StatusCode,
+    http::{header, StatusCode},
+    response::IntoResponse,
     routing::{get, post},
     Json, Router,
 };
@@ -185,6 +186,12 @@ struct OtaCampaignRow {
     updated_at: DateTime<Utc>,
     lama_detik: i64,
     mandek: bool,
+}
+
+#[derive(Deserialize)]
+struct ReportQuery {
+    awal: Option<String>,
+    akhir: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -606,15 +613,31 @@ async fn handle_iot5_message(
                  ON CONFLICT (device_id, msg_id) DO NOTHING",
             )
             .bind(&campaign_id).bind(device_id).bind(msg_id).bind(ts_device).bind(&state).bind(state_prev)
-            .bind(&alasan).bind(chunk_rx).bind(chunk_tot).bind(&fw_run).bind(fw_tgt).bind(&slot_act).bind(slot_tgt)
+            .bind(&alasan).bind(chunk_rx).bind(chunk_tot).bind(&fw_run).bind(&fw_tgt).bind(&slot_act).bind(slot_tgt)
             .execute(db).await;
 
-            let _ = sqlx::query(
-                "UPDATE ota_campaigns SET state_terakhir = $1, alasan_terakhir = $2, chunk_diterima = $3, updated_at = now()
-                 WHERE campaign_id = $4",
-            )
-            .bind(&state).bind(&alasan).bind(chunk_rx).bind(&campaign_id)
-            .execute(db).await;
+            let fw_camp = fw_tgt.as_deref().unwrap_or(&fw_run);
+            if !campaign_id.is_empty() && campaign_id != "none" {
+                let _ = sqlx::query(
+                    "INSERT INTO ota_campaigns (campaign_id, device_id, fw_version, state_terakhir, alasan_terakhir, chunk_diterima, chunk_total, started_at, updated_at)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,now(),now())
+                     ON CONFLICT (campaign_id) DO UPDATE SET
+                       state_terakhir = EXCLUDED.state_terakhir,
+                       alasan_terakhir = EXCLUDED.alasan_terakhir,
+                       chunk_diterima = EXCLUDED.chunk_diterima,
+                       chunk_total = GREATEST(ota_campaigns.chunk_total, EXCLUDED.chunk_total),
+                       updated_at = now()",
+                )
+                .bind(&campaign_id)
+                .bind(device_id)
+                .bind(fw_camp)
+                .bind(&state)
+                .bind(&alasan)
+                .bind(chunk_rx)
+                .bind(chunk_tot)
+                .execute(db)
+                .await;
+            }
 
             match res {
                 Ok(r) if r.rows_affected() == 0 => bump_counter(db, device_id, 0, 0, 1).await,
@@ -691,6 +714,7 @@ async fn main() {
         .route("/api/v1/dead-letters", get(get_dead_letters))
         .route("/api/v1/alarms", get(get_alarms))
         .route("/api/v1/ota/campaigns", get(get_ota_campaigns))
+        .route("/api/v1/report/pdf", get(generate_report_pdf))
         .nest_service("/ota", ServeDir::new(OTA_DIR))
         .with_state(state)
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any))
@@ -802,6 +826,56 @@ async fn get_alarms(State(state): State<AppState>) -> Result<Json<Vec<AlarmRow>>
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(rows))
+}
+
+fn valid_iso_date(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 10
+        && b[4] == b'-'
+        && b[7] == b'-'
+        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+}
+
+async fn generate_report_pdf(Query(q): Query<ReportQuery>) -> Result<impl IntoResponse, StatusCode> {
+    let today = Utc::now().format("%Y-%m-%d").to_string();
+    let awal = q.awal.unwrap_or_else(|| "2026-12-01".to_string());
+    let akhir = q.akhir.unwrap_or(today);
+    if !valid_iso_date(&awal) || !valid_iso_date(&akhir) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let status = tokio::process::Command::new("/bin/bash")
+        .arg("/home/iotRust/laporan_otomatis/jalankan.sh")
+        .arg(&awal)
+        .arg(&akhir)
+        .current_dir("/home/iotRust/laporan_otomatis")
+        .status()
+        .await
+        .map_err(|e| {
+            eprintln!("Gagal menjalankan jalankan.sh: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    if !status.success() {
+        eprintln!("jalankan.sh keluar dengan status: {status}");
+        return Err(StatusCode::INTERNAL_SERVER_ERROR);
+    }
+
+    let tgl = Utc::now().format("%Y%m%d").to_string();
+    let pdf_path = format!("/home/iotRust/laporan_otomatis/hasil/laporan_{tgl}.pdf");
+    let pdf_bytes = fs::read(&pdf_path).await.map_err(|e| {
+        eprintln!("Gagal membaca PDF {pdf_path}: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    let filename = format!("attachment; filename=\"laporan_iot5_{awal}_sd_{akhir}.pdf\"");
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pdf".to_string()),
+            (header::CONTENT_DISPOSITION, filename),
+        ],
+        pdf_bytes,
+    ))
 }
 
 async fn upload_legacy_ota(

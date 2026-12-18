@@ -205,6 +205,32 @@ document.getElementById('btn-upload-ota').addEventListener('click', async () => 
     }
 });
 
+document.getElementById('btn-generate-pdf').addEventListener('click', async () => {
+    const btn = document.getElementById('btn-generate-pdf');
+    const origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Generating...';
+    try {
+        const today = new Date().toISOString().slice(0, 10);
+        const res = await fetch(`/api/v1/report/pdf?awal=2026-12-01&akhir=${today}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `laporan_iot5_${today}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    } catch (err) {
+        alert(`Gagal membangkitkan PDF: ${err.message}`);
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }
+});
+
 document.getElementById('btn-refresh').addEventListener('click', refreshAll);
 document.getElementById('filter-hours').addEventListener('change', refreshAll);
 document.getElementById('filter-synthetic').addEventListener('change', refreshAll);

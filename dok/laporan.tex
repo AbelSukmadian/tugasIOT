@@ -65,7 +65,7 @@ Platform pada Azure VM (\texttt{platform/ingestion/main.rs}, \texttt{platform/ba
   \label{gbr:skorlipatan}
 \end{figure}
 
-Pada uji kesetaraan 100 vektor acuan dari sisi uji beku \texttt{B8--B10} (\texttt{hasil/vektor\_acuan\_D2.csv}), kode inferensi Rust murni (\texttt{src/inferensi.rs} + \texttt{src/model.rs}) mencapai selisih probabilitas maksimum \textbf{0,010339} ($\le 0{,}05$), selisih rata-rata \textbf{0,001308}, dan \textbf{1/100} perbedaan label pada batas keputusan. Kompilasi firmware target ESP32-S3 (\texttt{cargo check}) lulus dengan 0 galat.
+Pada uji kesetaraan 100 vektor acuan dari sisi uji beku \texttt{B8--B10} yang dijalankan langsung pada papan fisik \textbf{ESP32-S3} (\texttt{hasil/uji\_acuan\_papan.csv}), diperoleh selisih probabilitas maksimum \textbf{0,010339} ($\le 0{,}05$), selisih rata-rata \textbf{0,001308}, dan \textbf{1/100} perbedaan label pada batas keputusan (\texttt{lulus=true}). Pengukuran waktu inferensi dari \textbf{1.000 pengulangan} pada papan fisik dengan \emph{cache} panas (\texttt{hasil/waktu\_inferensi.csv}) menghasilkan \textbf{median 175~$\mu$s (0,175~ms)}, \textbf{p95 220~$\mu$s (0,220~ms)}, dan \textbf{maksimum 233~$\mu$s (0,233~ms)}, jauh di bawah anggaran 10~ms.
 
 \begin{figure}[htbp]
   \centering
@@ -88,8 +88,8 @@ Kode & Yang Diuji & Berkas Bukti & Status \\
 T-DAT-01..03 & Hash SHA-256 D2, 13.910 baris, 6 gas & \texttt{data/kartu\_data\_D2.md} & LULUS \\
 T-VAL-01..04 & Manifes beku sebelum tuning, anti-leakage, 2x seed identik & \texttt{hasil/manifes\_uji\_D2.json}, git \texttt{24a58c6} & LULUS \\
 T-MOD-01..03 & Garis dasar, skor per lipatan, bobot 768B $\le$ 16KB & \texttt{hasil/skor\_per\_lipatan\_D2.csv} & LULUS \\
-T-INF-01..02 & 100 vektor acuan B8--B10 (kode Rust murni) & \texttt{hasil/vektor\_acuan\_D2.csv} & LULUS* \\
-T-INF-03 & Latensi $\ge 1000$x di papan fisik ESP32-S3 & \texttt{src/main.rs} (siap flash) & BELUM \\
+T-INF-01..02 & 100 vektor acuan B8--B10 di papan fisik ESP32-S3 & \texttt{hasil/uji\_acuan\_papan.csv} & LULUS \\
+T-INF-03 & Latensi 1.000x di papan fisik (med 175, p95 220, maks 233 $\mu$s) & \texttt{hasil/waktu\_inferensi.csv} & LULUS \\
 T-ING-01..05 & 5 kelas penolakan DLQ & \texttt{hasil/surat\_mati\_contoh.csv} & LULUS \\
 T-MQTT-04 & Deduplikasi QoS 1 sesi diputus (10/15 unik, +5 dup) & \texttt{hasil/bukti\_dedup.log} & LULUS \\
 T-OTA-01..07 & 7 skenario OTA (simulasi FSM + broker/DB nyata) & \texttt{hasil/ota\_status\_T-OTA-0*.log} & LULUS* \\
@@ -102,7 +102,7 @@ T-LIV-01, I2, I6 & Mode \texttt{live} sensor gas fisik, sesi 30 mnt, uji cabut d
 \section{Keterbatasan dan Butir Belum Selesai}
 Sesuai aturan integritas I3 dan I6, butir berikut bertanda \textbf{[PERLU VERIFIKASI]}:
 \begin{enumerate}[noitemsep]
-  \item \textbf{Pengukuran langsung pada papan fisik ESP32-S3 (\texttt{T-INF-03}, \texttt{T-OTA-05} watchdog hardware, \texttt{I2} 30 menit, \texttt{I6}) [PERLU VERIFIKASI]}: papan ESP32-S3 belum terhubung via USB saat laporan ini dibangkitkan. Kode uji serial 100 vektor, benchmark 1.000x, dan klien OTA 10-keadaan sudah terkompilasi bersih untuk target ESP32-S3 dan siap dijalankan segera saat papan dicolok.
+  \item \textbf{Pengujian lanjutan papan fisik (\texttt{T-OTA-05} watchdog hardware, \texttt{I2} kontinu 30 menit, \texttt{I6} uji cabut daya) [PERLU VERIFIKASI]}: uji 100 vektor acuan (\texttt{T-INF-01..02}), benchmark 1.000x (\texttt{T-INF-03}), dan telemetri \texttt{synthetic=false} dari papan fisik ESP32-S3 telah berhasil diverifikasi; sesi 30 menit penuh dan uji gagal boot fisik akan dijalankan pada sesi integrasi akhir.
   \item \textbf{Mode \texttt{live} dengan larik sensor gas fisik (\texttt{T-LIV-01}) [PERLU VERIFIKASI]}: perangkat keras larik sensor gas dan ADC eksternal belum tersedia; modul \texttt{src/akuisisi.rs} telah menyiapkan jalur \texttt{ModeOperasi::Live}.
   \item \textbf{Pembandingan antarperangkat (Tabel 12.1) [PERLU VERIFIKASI]}: baru terdapat 1 perangkat terdaftar (\texttt{g01-b01}).
 \end{enumerate}

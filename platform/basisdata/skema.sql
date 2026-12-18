@@ -146,7 +146,7 @@ CREATE TABLE IF NOT EXISTS firmware_registry (
 CREATE TABLE IF NOT EXISTS ota_campaigns (
     campaign_id         TEXT PRIMARY KEY,
     device_id           TEXT NOT NULL,
-    fw_version          TEXT NOT NULL REFERENCES firmware_registry(fw_version),
+    fw_version          TEXT NOT NULL,
     state_terakhir      TEXT NOT NULL DEFAULT 'OFFERED',
     alasan_terakhir     TEXT,
     chunk_diterima      INTEGER NOT NULL DEFAULT 0,

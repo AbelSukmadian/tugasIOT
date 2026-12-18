@@ -1,24 +1,24 @@
 {
   "baris_dikecualikan": 11,
-  "baris_dipakai": 0,
+  "baris_dipakai": 389,
   "jumlah_perangkat": 1,
   "kampanye_ota": {
     "berhasil": 2,
     "gagal": 3,
     "rollback": 2,
-    "total": 7
+    "total": 8
   },
   "kelatenan_ms": {
-    "maksimum": 0.0,
-    "median": 0.0,
-    "n": 0,
-    "p95": 0.0
+    "maksimum": 1451.804,
+    "median": 501.181,
+    "n": 389,
+    "p95": 712.534
   },
   "kesehatan_penerimaan": {
-    "laju_penolakan_persen": 8.93,
-    "pesan_diterima": 51,
+    "laju_penolakan_persen": 1.08,
+    "pesan_diterima": 456,
     "pesan_ditolak": 5,
-    "pesan_duplikat": 6,
+    "pesan_duplikat": 8,
     "rincian_alasan_tolak": {
       "id_tidak_cocok": 1,
       "json_tidak_sah": 1,
@@ -37,6 +37,13 @@
   },
   "periode_akhir": "2026-12-31",
   "periode_awal": "2026-12-01",
-  "sebaran_hasil_inferensi": {},
+  "sebaran_hasil_inferensi": {
+    "amonia": 40,
+    "asetaldehida": 88,
+    "aseton": 47,
+    "etanol": 71,
+    "etilena": 50,
+    "toluena": 93
+  },
   "versi_pembangkit": "1.0.0"
 }
