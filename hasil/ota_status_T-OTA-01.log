@@ -1,0 +1,12 @@
+=== T-OTA-01: Pembaruan normal berhasil (IDLE sampai CONFIRMED) ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:42Z | ota-t-ota-01 | None -> IDLE | alasan=None | chunk=0/0 | fw=1.0.0
+2026-12-18T04:02:43Z | ota-t-ota-01 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:43Z | ota-t-ota-01 | OFFERED -> DOWNLOADING | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:43Z | ota-t-ota-01 | DOWNLOADING -> VERIFYING | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:44Z | ota-t-ota-01 | VERIFYING -> READY_TO_BOOT | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:44Z | ota-t-ota-01 | READY_TO_BOOT -> REBOOTING | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:44Z | ota-t-ota-01 | REBOOTING -> SELF_TEST | alasan=None | chunk=5/5 | fw=1.0.1
+2026-12-18T04:02:44Z | ota-t-ota-01 | SELF_TEST -> CONFIRMED | alasan=None | chunk=5/5 | fw=1.0.1
+2026-12-18T04:02:45Z | ota-t-ota-01 | CONFIRMED -> IDLE | alasan=kampanye_selesai | chunk=5/5 | fw=1.0.1

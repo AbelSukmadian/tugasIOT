@@ -1,0 +1,6 @@
+=== T-OTA-06: Penurunan versi ditolak di OFFERED -> FAILED (versi_turun) ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:52Z | ota-t-ota-06 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:52Z | ota-t-ota-06 | OFFERED -> FAILED | alasan=versi_turun | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:53Z | ota-t-ota-06 | FAILED -> IDLE | alasan=kampanye_dibatalkan | chunk=0/0 | fw=1.0.0

@@ -1,0 +1,8 @@
+=== T-OTA-05: Firmware baru gagal boot -> watchdog -> ROLLED_BACK ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:52Z | ota-t-ota-05 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:52Z | ota-t-ota-05 | VERIFYING -> READY_TO_BOOT | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:52Z | ota-t-ota-05 | READY_TO_BOOT -> REBOOTING | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:52Z | ota-t-ota-05 | REBOOTING -> ROLLED_BACK | alasan=boot_gagal_watchdog | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:52Z | ota-t-ota-05 | ROLLED_BACK -> CONFIRMED | alasan=rollback_selesai | chunk=0/0 | fw=1.0.0

@@ -1,0 +1,8 @@
+=== T-OTA-02: Manifes dengan hash SHA-256 salah -> FAILED ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:47Z | ota-t-ota-02 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:48Z | ota-t-ota-02 | OFFERED -> DOWNLOADING | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:48Z | ota-t-ota-02 | DOWNLOADING -> VERIFYING | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:48Z | ota-t-ota-02 | VERIFYING -> FAILED | alasan=hash_tidak_cocok | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:48Z | ota-t-ota-02 | FAILED -> IDLE | alasan=kampanye_dibatalkan | chunk=0/0 | fw=1.0.0

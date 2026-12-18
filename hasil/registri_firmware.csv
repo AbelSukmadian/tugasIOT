@@ -1,0 +1,8 @@
+tanggal_utc,campaign_id,device_id,fw_version,fw_version_code,fw_sha256,fw_size_byte,chunk_count,state_akhir,alasan,catatan
+2026-12-18T04:02:47Z,ota-t-ota-01,g01-b01,1.0.1,10001,fe63c20680acadd2423ffb463068c9776cb23e08e8327364f4d7b7ce28605560,4680,5,CONFIRMED,kampanye_selesai,Pembaruan normal berhasil (IDLE sampai CONFIRMED)
+2026-12-18T04:02:49Z,ota-t-ota-02,g01-b01,1.0.2,10002,b2229ef214bc45d1e23da4b314d280981dbce5f482b59a49586536c50c523a17,4680,5,FAILED,hash_tidak_cocok,Manifes dengan hash SHA-256 salah -> FAILED
+2026-12-18T04:02:49Z,ota-t-ota-03,g01-b01,1.0.3,10003,f9b5414c18e2e5a9b0d67512b299bd6a8a315d1729434467809268706be937dc,4680,5,FAILED,unduh_tidak_lengkap,Unduhan terputus di tengah -> FAILED (unduh_tidak_lengkap)
+2026-12-18T04:02:52Z,ota-t-ota-04,g01-b01,1.0.4-failtest,10004,3c47899e96979fd9f355fec2a4de5ea48b5fa45918d0d7c5c969ae8bd22ec0fd,4680,5,ROLLED_BACK,self_test_gagal,Firmware baru gagal uji mandiri -> SELF_TEST -> ROLLED_BACK
+2026-12-18T04:02:52Z,ota-t-ota-05,g01-b01,1.0.5-failtest,10005,4422a2cff1ea13afad81986e427268e4396a849821baf61ccb8888688861b0df,4680,5,ROLLED_BACK,boot_gagal_watchdog,Firmware baru gagal boot -> watchdog -> ROLLED_BACK
+2026-12-18T04:02:53Z,ota-t-ota-06,g01-b01,0.9.0,9000,5fa87d00322cb4965754666e20bdf3d76ae2256a56bde1373e694ef01c38249f,4680,5,FAILED,versi_turun,Penurunan versi ditolak di OFFERED -> FAILED (versi_turun)
+2026-12-18T04:02:53Z,ota-t-ota-07,g01-b01,1.0.7,10007,852810dd6c49b3fd04604d922a9692de3e3cb155e20d4eef0e83708142418e61,4680,5,CONFIRMED,kampanye_selesai,"Potongan ganda & tidak berurutan -> idempoten, hash akhir cocok"

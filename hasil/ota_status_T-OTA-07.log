@@ -1,0 +1,8 @@
+=== T-OTA-07: Potongan ganda & tidak berurutan -> idempoten, hash akhir cocok ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:53Z | ota-t-ota-07 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:53Z | ota-t-ota-07 | OFFERED -> DOWNLOADING | alasan=None | chunk=0/5 | fw=1.0.0
+Idempotensi lulus: menerima 7 paket (termasuk 2 duplikat & urutan terbalik), SHA-256 akhir COCOK.
+2026-12-18T04:02:53Z | ota-t-ota-07 | DOWNLOADING -> VERIFYING | alasan=None | chunk=5/5 | fw=1.0.0
+2026-12-18T04:02:53Z | ota-t-ota-07 | VERIFYING -> CONFIRMED | alasan=None | chunk=5/5 | fw=1.0.7

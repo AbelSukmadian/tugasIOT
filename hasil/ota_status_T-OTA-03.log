@@ -1,0 +1,7 @@
+=== T-OTA-03: Unduhan terputus di tengah -> FAILED (unduh_tidak_lengkap) ===
+Mode uji: simulasi FSM identik src/ota.rs melalui broker MQTT & backend 5C nyata (synthetic=true).
+Catatan : eksekusi flash fisik ESP32-S3 berstatus [PERLU VERIFIKASI] hingga papan USB terpasang.
+2026-12-18T04:02:49Z | ota-t-ota-03 | IDLE -> OFFERED | alasan=None | chunk=0/5 | fw=1.0.0
+2026-12-18T04:02:49Z | ota-t-ota-03 | OFFERED -> DOWNLOADING | alasan=None | chunk=2/5 | fw=1.0.0
+2026-12-18T04:02:49Z | ota-t-ota-03 | DOWNLOADING -> FAILED | alasan=unduh_tidak_lengkap | chunk=2/5 | fw=1.0.0
+2026-12-18T04:02:49Z | ota-t-ota-03 | FAILED -> IDLE | alasan=kampanye_dibatalkan | chunk=0/0 | fw=1.0.0
