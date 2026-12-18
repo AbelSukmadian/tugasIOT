@@ -1,0 +1,37 @@
+{
+  "schema_version": "1.0",
+  "dataset": "D2",
+  "dataset_nama": "Gas Sensor Array Drift Dataset at Different Concentrations",
+  "dataset_doi": "10.24432/C5MK6M",
+  "protokol": "leave-one-batch-out-maju",
+  "variabel_kelompok": "batch",
+  "target": "kelas_gas_6",
+  "jumlah_kelas": 6,
+  "jumlah_fitur": 128,
+  "batch_latih": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "batch_uji": [
+    8,
+    9,
+    10
+  ],
+  "jumlah_baris_latih": 9546,
+  "jumlah_baris_uji": 4364,
+  "jumlah_baris_total": 13910,
+  "seed": 20262027,
+  "anggaran_memori": {
+    "maks_bobot_byte": 16384,
+    "maks_penyangga_kerja_byte": 4096,
+    "maks_waktu_inferensi_ms": 10.0,
+    "ambang_selisih_papan_vs_python": 0.05
+  },
+  "dibekukan_pada": "2026-12-18T03:50:11Z",
+  "catatan": "Jumlah baris dihitung mandiri dari batch1.dat..batch10.dat. Manifes dibekukan dan di-commit sebelum penyetelan model D2 dimulai."
+}
