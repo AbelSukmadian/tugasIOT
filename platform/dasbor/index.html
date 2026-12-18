@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IoT5 Platform Dashboard — Pemantauan Sensor Gas & OTA</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>IoT5 Platform Pemantauan (5A &amp; 5C)</h1>
+        <p class="subtitle">Inferensi Sensor Gas D1 · Kontrak MQTT v1.0 · Status 3-Keadaan · OTA &amp; Kesehatan Penerimaan</p>
+      </div>
+      <div class="controls">
+        <label class="ctrl">
+          Rentang:
+          <select id="filter-hours">
+            <option value="1">1 Jam</option>
+            <option value="6">6 Jam</option>
+            <option value="24" selected>24 Jam</option>
+            <option value="168">7 Hari</option>
+          </select>
+        </label>
+        <label class="ctrl checkbox">
+          <input type="checkbox" id="filter-synthetic">
+          Tampilkan data sintetis
+        </label>
+        <button id="btn-refresh" class="btn">Muat Ulang</button>
+      </div>
+    </header>
+
+    <!-- D5: Kesehatan Penerimaan -->
+    <section class="kpi-grid">
+      <div class="card kpi">
+        <span class="kpi-label">Pesan Diterima (D5)</span>
+        <strong class="kpi-val ok" id="kpi-diterima">0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">Pesan Ditolak / DLQ (D5)</span>
+        <strong class="kpi-val err" id="kpi-ditolak">0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">Duplikat Dibuang (D5)</span>
+        <strong class="kpi-val warn" id="kpi-duplikat">0</strong>
+      </div>
+      <div class="card kpi">
+        <span class="kpi-label">Laju Penolakan</span>
+        <strong class="kpi-val" id="kpi-laju-tolak">0.00%</strong>
+      </div>
+    </section>
+
+    <!-- D1 & D2: Daftar Perangkat (3 Keadaan + Versi FW dari Telemetri) -->
+    <section class="card">
+      <div class="card-head">
+        <h2>D1 &amp; D2 — Perangkat Terdaftar (3 Keadaan &amp; Versi Firmware dari Telemetri)</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Device ID</th>
+              <th>Tenant</th>
+              <th>Keadaan (D1)</th>
+              <th>Versi FW (D2)</th>
+              <th>Slot</th>
+              <th>Mode</th>
+              <th>Terakhir Terlihat (UTC)</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-devices">
+            <tr><td colspan="7" class="muted">Memuat...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- D3: Deret Waktu Inferensi -->
+    <section class="card">
+      <div class="card-head">
+        <h2>D3 — Deret Waktu Inferensi &amp; Latensi (ms)</h2>
+        <span class="muted" id="chart-meta">Menunggu data...</span>
+      </div>
+      <div class="chart-box">
+        <canvas id="inferenceChart"></canvas>
+      </div>
+      <div class="table-wrap" style="margin-top: 14px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu Terima (UTC)</th>
+              <th>Device</th>
+              <th>Mode</th>
+              <th>Sintetis</th>
+              <th>Label Prediksi</th>
+              <th>Skor Maks</th>
+              <th>Latensi (µs)</th>
+              <th>Sumber Cuplikan</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-telemetry">
+            <tr><td colspan="8" class="muted">Memuat...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- D4 & D6: Kampanye OTA & Alarm -->
+    <div class="two-col">
+      <section class="card">
+        <div class="card-head">
+          <h2>D4 — Kemajuan Kampanye OTA &amp; Deteksi Mandek</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Device</th>
+                <th>Versi</th>
+                <th>State</th>
+                <th>Potongan</th>
+                <th>Durasi</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-ota">
+              <tr><td colspan="6" class="muted">Belum ada kampanye OTA.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>D6 — Daftar Alarm Aktif &amp; Riwayat</h2>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Waktu (UTC)</th>
+                <th>Device</th>
+                <th>Tingkat</th>
+                <th>Jenis</th>
+                <th>Nilai / Ambang</th>
+                <th>Pesan</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-alarms">
+              <tr><td colspan="6" class="muted">Tidak ada alarm.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- D5: Ringkasan Surat Mati (DLQ) -->
+    <section class="card">
+      <div class="card-head">
+        <h2>D5 — Surat Mati Terakhir (Dead Letter Queue)</h2>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Waktu (UTC)</th>
+              <th>Topik</th>
+              <th>Alasan Penolakan</th>
+              <th>Cuplikan Muatan</th>
+            </tr>
+          </thead>
+          <tbody id="tbl-dlq">
+            <tr><td colspan="5" class="muted">Tidak ada penolakan.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Catatan: Dasbor adalah alat operasional. Angka laporan resmi dibangkitkan otomatis dari kueri basis data melalui rantai gnuplot + LaTeX (Bagian 11.4 &amp; 12).
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

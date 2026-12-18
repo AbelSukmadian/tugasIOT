@@ -1,0 +1,10 @@
+=== BUKTI UJI T-MQTT-04 (DEDUPLIKASI QOS 1) & T-MQTT-03 ===
+Waktu UTC : 2026-12-17T17:13:32Z
+Run tag   : dedup-1797527612
+Counter sebelum uji: {'diterima': 1, 'ditolak': 5, 'duplikat': 1}
+Sesi 1: mengirim 5 pesan unik (idx 0..4), lalu memutus koneksi MQTT secara sengaja.
+Sesi 2: mengirim ulang 5 duplikat (idx 0..4) + 5 pesan baru (idx 5..9). Total publish inference = 15, unik = 10.
+Counter sesudah uji: {'diterima': 13, 'ditolak': 5, 'duplikat': 6}
+Delta duplikat tercatat DB : 5 (diharapkan: 5)
+Jumlah baris tersimpan utk run ini: 10 (diharapkan: 10 dari 15 publish)
+STATUS T-MQTT-04: LULUS

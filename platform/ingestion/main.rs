@@ -169,6 +169,22 @@ struct AlarmRow {
 struct TelemetryQuery {
     include_synthetic: Option<bool>,
     limit: Option<i64>,
+    hours: Option<i64>,
+}
+
+#[derive(Debug, Serialize, FromRow)]
+struct OtaCampaignRow {
+    campaign_id: String,
+    device_id: String,
+    fw_version: String,
+    state_terakhir: String,
+    alasan_terakhir: Option<String>,
+    chunk_diterima: i32,
+    chunk_total: i32,
+    started_at: DateTime<Utc>,
+    updated_at: DateTime<Utc>,
+    lama_detik: i64,
+    mandek: bool,
 }
 
 #[derive(Serialize)]
@@ -674,6 +690,7 @@ async fn main() {
         .route("/api/v1/ingestion/stats", get(get_ingestion_stats))
         .route("/api/v1/dead-letters", get(get_dead_letters))
         .route("/api/v1/alarms", get(get_alarms))
+        .route("/api/v1/ota/campaigns", get(get_ota_campaigns))
         .nest_service("/ota", ServeDir::new(OTA_DIR))
         .with_state(state)
         .layer(CorsLayer::new().allow_origin(Any).allow_methods(Any))
@@ -702,15 +719,33 @@ async fn get_v1_telemetry(
 ) -> Result<Json<Vec<InferenceRow>>, StatusCode> {
     let include_syn = q.include_synthetic.unwrap_or(false);
     let limit = q.limit.unwrap_or(50).clamp(1, 500);
+    let hours = q.hours.unwrap_or(168).clamp(1, 720);
     let rows = sqlx::query_as::<_, InferenceRow>(
         "SELECT device_id, msg_id, ts_device, ts_received, ts_sync, fw_version, mode, synthetic, di_luar_rentang,
                 model_id, label, label_idx, skor, latensi_inferensi_us, sumber_cuplikan
          FROM telemetry_inference
          WHERE ($1 = TRUE OR synthetic = FALSE)
+           AND ts_received >= now() - ($3 * interval '1 hour')
          ORDER BY ts_received DESC LIMIT $2",
     )
     .bind(include_syn)
     .bind(limit)
+    .bind(hours)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    Ok(Json(rows))
+}
+
+async fn get_ota_campaigns(State(state): State<AppState>) -> Result<Json<Vec<OtaCampaignRow>>, StatusCode> {
+    let rows = sqlx::query_as::<_, OtaCampaignRow>(
+        "SELECT campaign_id, device_id, fw_version, state_terakhir, alasan_terakhir,
+                chunk_diterima, chunk_total, started_at, updated_at,
+                EXTRACT(EPOCH FROM (now() - updated_at))::BIGINT AS lama_detik,
+                (state_terakhir IN ('OFFERED','DOWNLOADING','VERIFYING','REBOOTING','SELF_TEST')
+                 AND EXTRACT(EPOCH FROM (now() - updated_at)) > 120) AS mandek
+         FROM ota_campaigns ORDER BY started_at DESC LIMIT 50",
+    )
     .fetch_all(&state.db)
     .await
     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
