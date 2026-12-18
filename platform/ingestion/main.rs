@@ -688,7 +688,8 @@ async fn main() {
         "iot5/+/+/telemetry/#",
         "iot5/+/+/event/#",
         "iot5/+/+/state/#",
-        "iot5/+/+/ota/#",
+        "iot5/+/+/ota/status",
+        "iot5/+/+/ota/ack",
     ] {
         mqtt_client
             .subscribe(topic_filter, QoS::AtLeastOnce)
@@ -1071,8 +1072,8 @@ async fn upload_legacy_ota(
     let camp_bg = campaign_id.clone();
     let dev_bg = device_id.clone();
     tokio::spawn(async move {
-        // Beri waktu 2 detik agar ESP32 selesai menghapus slot pasif (esp_ota_begin)
-        tokio::time::sleep(Duration::from_secs(2)).await;
+        // Beri waktu 6 detik agar ESP32 selesai menghapus slot pasif (esp_ota_begin)
+        tokio::time::sleep(Duration::from_secs(6)).await;
         for (seq, piece) in bytes.chunks(chunk_size).enumerate() {
             let chunk_msg = json!({
                 "schema_version": "1.0",

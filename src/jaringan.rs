@@ -88,6 +88,7 @@ pub fn buat_klien_mqtt(
         client_id: Some(client_id),
         username: if username.is_empty() { None } else { Some(username) },
         password: if password.is_empty() { None } else { Some(password) },
+        buffer_size: 4096,
         lwt: Some(LwtConfiguration {
             topic: lwt_topic,
             payload: lwt_payload,

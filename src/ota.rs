@@ -143,6 +143,7 @@ impl OtaClientFsm {
 
     /// Validasi manifes OTA sesuai Tabel B.1. Mengembalikan Ok(()) jika sah, Err(alasan) jika ditolak.
     pub fn terima_offer(&mut self, offer: OtaOffer, now_ms: u64) -> Result<(), &'static str> {
+        self.active_offer = Some(offer.clone());
         self.transition(OtaState::Offered);
 
         if offer.schema_version != "1.0"
@@ -180,16 +181,19 @@ impl OtaClientFsm {
         unsafe {
             let part = esp_idf_svc::sys::esp_ota_get_next_update_partition(std::ptr::null());
             if part.is_null() {
+                log::error!("OTA gagal: esp_ota_get_next_update_partition() = NULL (pastikan partitions.csv ter-flash!)");
                 self.transition(OtaState::Failed);
                 return Err("tulis_flash_gagal");
             }
             if offer.fw_size_byte > (*part).size as usize {
+                log::error!("OTA gagal: fw_size={} > part.size={}", offer.fw_size_byte, (*part).size);
                 self.transition(OtaState::Failed);
                 return Err("ukuran_melebihi_slot");
             }
             let mut handle: esp_idf_svc::sys::esp_ota_handle_t = 0;
             let err = esp_idf_svc::sys::esp_ota_begin(part, offer.fw_size_byte, &mut handle);
             if err != esp_idf_svc::sys::ESP_OK {
+                log::error!("OTA gagal: esp_ota_begin err={}", err);
                 self.transition(OtaState::Failed);
                 return Err("tulis_flash_gagal");
             }
@@ -199,7 +203,6 @@ impl OtaClientFsm {
 
         self.received_seqs.clear();
         self.download_started_ms = now_ms;
-        self.active_offer = Some(offer);
         self.transition(OtaState::Downloading);
         Ok(())
     }
