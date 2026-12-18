@@ -593,6 +593,22 @@ async fn handle_iot5_message(
                 Err(e) => eprintln!("DB insert events_alarm error: {e}"),
             }
         }
+        "ota/ack" => {
+            let campaign_id = sanitize_text(v["campaign_id"].as_str().unwrap_or(""), 64);
+            let seq = v["seq"].as_i64().unwrap_or(0) as i32;
+            let diterima = v["diterima"].as_bool().unwrap_or(false);
+            if diterima && !campaign_id.is_empty() {
+                let _ = sqlx::query(
+                    "UPDATE ota_campaigns
+                     SET chunk_diterima = GREATEST(chunk_diterima, $1), updated_at = now()
+                     WHERE campaign_id = $2",
+                )
+                .bind(seq + 1)
+                .bind(&campaign_id)
+                .execute(db)
+                .await;
+            }
+        }
         "ota/status" => {
             let campaign_id = sanitize_text(v["campaign_id"].as_str().unwrap_or(""), 64);
             let state = sanitize_text(v["state"].as_str().unwrap_or(""), 32);
@@ -878,6 +894,83 @@ async fn generate_report_pdf(Query(q): Query<ReportQuery>) -> Result<impl IntoRe
     ))
 }
 
+fn parse_version_code(version: &str) -> u32 {
+    let clean = version.trim_start_matches('v').split('-').next().unwrap_or("1.0.0");
+    let parts: Vec<u32> = clean.split('.').filter_map(|p| p.parse::<u32>().ok()).collect();
+    match parts.as_slice() {
+        [maj, min, pat] => maj * 10000 + min * 100 + pat,
+        [maj, min] => maj * 10000 + min * 100,
+        [maj] => maj * 10000,
+        _ => 10001,
+    }
+}
+
+fn base64_encode(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = if chunk.len() > 1 { chunk[1] as u32 } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as u32 } else { 0 };
+        let n = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((n >> 18) & 63) as usize] as char);
+        out.push(TABLE[((n >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((n >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(n & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
+fn sha256_hex(data: &[u8]) -> String {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+        0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+        0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+        0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+        0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+        0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+        0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+    ];
+    let mut h: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
+        0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+    ];
+    let mut padded = data.to_vec();
+    let bit_len = (data.len() as u64) * 8;
+    padded.push(0x80);
+    while padded.len() % 64 != 56 {
+        padded.push(0x00);
+    }
+    padded.extend_from_slice(&bit_len.to_be_bytes());
+    for block in padded.chunks_exact(64) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([block[4 * i], block[4 * i + 1], block[4 * i + 2], block[4 * i + 3]]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16].wrapping_add(s0).wrapping_add(w[i - 7]).wrapping_add(s1);
+        }
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh] = h;
+        for i in 0..64 {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = hh.wrapping_add(s1).wrapping_add(ch).wrapping_add(K[i]).wrapping_add(w[i]);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+            hh = g; g = f; f = e; e = d.wrapping_add(t1);
+            d = c; c = b; b = a; a = t1.wrapping_add(t2);
+        }
+        for (i, v) in [a, b, c, d, e, f, g, hh].iter().enumerate() {
+            h[i] = h[i].wrapping_add(*v);
+        }
+    }
+    h.iter().map(|x| format!("{:08x}", x)).collect()
+}
+
 async fn upload_legacy_ota(
     State(state): State<AppState>,
     mut multipart: Multipart,
@@ -887,22 +980,126 @@ async fn upload_legacy_ota(
     let mut file_bytes: Option<Vec<u8>> = None;
     while let Some(field) = multipart.next_field().await.map_err(|_| StatusCode::BAD_REQUEST)? {
         match field.name().unwrap_or("") {
-            "device_id" => device_id = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?.trim().to_string(),
+            "device_id" => device_id = sanitize_text(&field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?, 32),
             "version" => version = field.text().await.map_err(|_| StatusCode::BAD_REQUEST)?.trim().to_string(),
             "file" => file_bytes = Some(field.bytes().await.map_err(|_| StatusCode::BAD_REQUEST)?.to_vec()),
             _ => {}
         }
     }
-    if device_id.is_empty() || version.is_empty() || !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_')) {
+    if device_id.is_empty()
+        || version.is_empty()
+        || !version.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
         return Err(StatusCode::BAD_REQUEST);
     }
     let bytes = file_bytes.ok_or(StatusCode::BAD_REQUEST)?;
+    if bytes.is_empty() || bytes.len() > 4 * 1024 * 1024 {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
     let filename = format!("{}.bin", version.trim_end_matches(".bin"));
     let path = format!("{OTA_DIR}/{filename}");
     fs::write(&path, &bytes).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let url = format!("{BASE_URL}/ota/{filename}");
-    let payload = serde_json::to_vec(&LegacyOtaCommand { version: version.clone(), url: url.clone() }).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    let topic = format!("esp32/{device_id}/ota/command");
-    state.mqtt.publish(&topic, QoS::AtLeastOnce, false, payload).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(json!({ "status": "ok", "url": url, "topic": topic })))
+
+    let chunk_size: usize = 1024;
+    let chunk_count = (bytes.len() + chunk_size - 1) / chunk_size;
+    let fw_sha256 = sha256_hex(&bytes);
+    let fw_version_code = parse_version_code(&version);
+    let campaign_id = format!("ota-{}-{}", Utc::now().format("%Y%m%d%H%M%S"), version);
+    let ts = Utc::now().format("%Y-%m-%dT%H:%M:%SZ").to_string();
+
+    let _ = sqlx::query(
+        "INSERT INTO firmware_registry (fw_version, fw_version_code, filename, fw_sha256, fw_size_byte, chunk_size_byte, chunk_count, catatan)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (fw_version) DO UPDATE SET
+           fw_sha256 = EXCLUDED.fw_sha256,
+           fw_size_byte = EXCLUDED.fw_size_byte,
+           chunk_count = EXCLUDED.chunk_count,
+           uploaded_at = now()",
+    )
+    .bind(&version)
+    .bind(fw_version_code as i32)
+    .bind(&filename)
+    .bind(&fw_sha256)
+    .bind(bytes.len() as i32)
+    .bind(chunk_size as i32)
+    .bind(chunk_count as i32)
+    .bind("Upload via Dashboard OTA v1.0")
+    .execute(&state.db)
+    .await;
+
+    let _ = sqlx::query(
+        "INSERT INTO ota_campaigns (campaign_id, device_id, fw_version, state_terakhir, chunk_diterima, chunk_total, started_at, updated_at)
+         VALUES ($1,$2,$3,'OFFERED',0,$4,now(),now())",
+    )
+    .bind(&campaign_id)
+    .bind(&device_id)
+    .bind(&version)
+    .bind(chunk_count as i32)
+    .execute(&state.db)
+    .await;
+
+    // 1. Terbitkan Manifes OTA v1.0 ke iot5/g01/{device_id}/ota/offer
+    let topic_offer = format!("iot5/g01/{device_id}/ota/offer");
+    let topic_chunk = format!("iot5/g01/{device_id}/ota/chunk");
+    let offer_payload = json!({
+        "schema_version": "1.0",
+        "campaign_id": campaign_id,
+        "device_id": device_id,
+        "ts": ts,
+        "fw_version": version,
+        "fw_version_code": fw_version_code,
+        "fw_sha256": fw_sha256,
+        "fw_size_byte": bytes.len(),
+        "chunk_size_byte": chunk_size,
+        "chunk_count": chunk_count,
+        "chunk_encoding": "base64",
+        "min_fw_version_code": 10000,
+        "allow_downgrade": false,
+        "timeout_unduh_s": 300,
+        "timeout_self_test_s": 30
+    });
+    let offer_bytes = serde_json::to_vec(&offer_payload).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    state
+        .mqtt
+        .publish(&topic_offer, QoS::AtLeastOnce, false, offer_bytes)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    // 2. Kirim potongan biner base64 di background dengan rate control (~18 chunk/detik <= 20/detik)
+    let mqtt_bg = state.mqtt.clone();
+    let camp_bg = campaign_id.clone();
+    let dev_bg = device_id.clone();
+    tokio::spawn(async move {
+        // Beri waktu 2 detik agar ESP32 selesai menghapus slot pasif (esp_ota_begin)
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        for (seq, piece) in bytes.chunks(chunk_size).enumerate() {
+            let chunk_msg = json!({
+                "schema_version": "1.0",
+                "campaign_id": camp_bg,
+                "device_id": dev_bg,
+                "seq": seq,
+                "total": chunk_count,
+                "data": base64_encode(piece),
+                "chunk_sha256": sha256_hex(piece)
+            });
+            if let Ok(p) = serde_json::to_vec(&chunk_msg) {
+                if let Err(e) = mqtt_bg.publish(&topic_chunk, QoS::AtLeastOnce, false, p).await {
+                    eprintln!("OTA chunk {seq}/{chunk_count} gagal kirim: {e}");
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(55)).await;
+        }
+    });
+
+    Ok(Json(json!({
+        "status": "ok",
+        "campaign_id": campaign_id,
+        "fw_version": version,
+        "fw_version_code": fw_version_code,
+        "fw_sha256": fw_sha256,
+        "chunk_count": chunk_count,
+        "topic_offer": topic_offer
+    })))
 }
