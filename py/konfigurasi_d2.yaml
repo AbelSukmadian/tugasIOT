@@ -1,0 +1,41 @@
+# Konfigurasi terpusat Pelatihan Model D2 (Tugas P2 — Klasifikasi 6 Gas, Tahan Pergeseran)
+# Tidak ada parameter pelatihan yang tersebar di dalam kode.
+
+dataset:
+  nama: "D2"
+  direktori_batch: "data/raw/d2"
+  berkas_manifes: "hasil/manifes_uji_D2.json"
+  berkas_manifes_sha256: "hasil/manifes_uji_D2.json.sha256"
+  jumlah_fitur: 128
+  jumlah_kelas: 6
+  label_nama:
+    - "etanol"
+    - "etilena"
+    - "amonia"
+    - "asetaldehida"
+    - "aseton"
+    - "toluena"
+
+validasi:
+  seed: 20262027
+  protokol: "leave-one-batch-out-maju"
+  batch_latih_beku: [1, 2, 3, 4, 5, 6, 7]
+  batch_uji_beku: [8, 9, 10]
+
+baseline:
+  jenis: "logistic_regression"
+  C: 1.0
+  class_weight: null
+  max_iter: 1000
+
+tuning:
+  jenis: "logistic_regression"
+  grid_C: [0.01, 0.1, 1.0, 5.0]
+  grid_class_weight: [null, "balanced"]
+  max_iter: 1000
+
+anggaran_memori:
+  maks_bobot_byte: 16384
+  maks_penyangga_kerja_byte: 4096
+  maks_waktu_inferensi_ms: 10.0
+  ambang_selisih_papan_vs_python: 0.05

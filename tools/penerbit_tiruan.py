@@ -21,11 +21,7 @@ from urllib.parse import urlparse
 ROOT = Path(__file__).resolve().parent.parent
 ENV_FILE = ROOT / ".env"
 
-D1_LABELS = [
-    "ace-0.1", "ace-0.1-eth-0.1", "ace-0.1-eth-0.3", "ace-0.1-eth-1",
-    "ace-0.3", "ace-0.3-eth-0.1", "ace-1", "ace-1-eth-0.1",
-    "air", "eth-0.1", "eth-0.3", "eth-1",
-]
+D2_LABELS = ["etanol", "etilena", "amonia", "asetaldehida", "aseton", "toluena"]
 
 
 def load_env(path: Path = ENV_FILE) -> dict[str, str]:
@@ -63,10 +59,10 @@ def build_common(device_id: str, seq: int, mode: str = "replay") -> dict:
 
 def build_sample_messages(tenant: str, device_id: str, seq: int) -> list[tuple[str, int, bool, dict]]:
     prefix = f"iot5/{tenant}/{device_id}"
-    scores = [0.0] * len(D1_LABELS)
-    idx = seq % len(D1_LABELS)
+    scores = [0.0] * len(D2_LABELS)
+    idx = seq % len(D2_LABELS)
     scores[idx] = 0.91
-    scores[(idx + 1) % len(D1_LABELS)] = 0.09
+    scores[(idx + 1) % len(D2_LABELS)] = 0.09
 
     state_online = {
         **build_common(device_id, seq * 10 + 1, mode="replay"),
@@ -76,16 +72,16 @@ def build_sample_messages(tenant: str, device_id: str, seq: int) -> list[tuple[s
     }
     telemetry_inference = {
         **build_common(device_id, seq * 10 + 2, mode="replay"),
-        "model_id": "P1-D1-stub",
+        "model_id": "P2-D2-v1",
         "model_sha256": "0" * 64,
         "tugas": "klasifikasi",
-        "label": D1_LABELS[idx],
+        "label": D2_LABELS[idx],
         "label_idx": idx,
         "skor": scores,
         "nilai": None,
         "nilai_satuan": None,
-        "latensi_inferensi_us": 4200,
-        "sumber_cuplikan": f"D1:day-1-morning:exp{100 + seq}",
+        "latensi_inferensi_us": 1200,
+        "sumber_cuplikan": f"D2:batch08:baris{seq:05d}",
     }
     telemetry_health = {
         **build_common(device_id, seq * 10 + 3, mode="replay"),

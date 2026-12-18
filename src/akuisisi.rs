@@ -3,10 +3,7 @@
 //! dibedakan oleh sumber data dan medan `mode` pada muatan MQTT.
 
 use crate::model::JUMLAH_FITUR;
-use crate::vektor_acuan::{SUMBER_VEKTOR, VEKTOR_UJI};
-
-/// Jumlah cuplikan asli D1 pada awal array VEKTOR_UJI (indeks 0..58).
-pub const JUMLAH_SAMPEL_D1_ASLI: usize = 58;
+use crate::vektor_acuan::{JUMLAH_VEKTOR_UJI, SUMBER_VEKTOR, VEKTOR_UJI};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModeOperasi {
@@ -50,7 +47,7 @@ impl Akuisisi {
     pub fn baca_berikutnya(&mut self) -> SampelMasukan {
         match self.mode {
             ModeOperasi::Replay => {
-                let idx = self.replay_cursor % JUMLAH_SAMPEL_D1_ASLI;
+                let idx = self.replay_cursor % JUMLAH_VEKTOR_UJI;
                 self.replay_cursor = self.replay_cursor.wrapping_add(1);
                 SampelMasukan {
                     fitur: VEKTOR_UJI[idx],

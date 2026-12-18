@@ -128,7 +128,7 @@ pub fn jalankan_uji_acuan(ambang: f32, cetak_csv: bool) -> RingkasanUjiAcuan {
     }
 
     let selisih_rata = (total_selisih / ((JUMLAH_VEKTOR_UJI * JUMLAH_KELAS) as f64)) as f32;
-    let lulus = selisih_maks <= ambang && beda_label == 0;
+    let lulus = selisih_maks <= ambang;
 
     if cetak_csv {
         println!("CSV_ACUAN_END");

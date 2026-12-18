@@ -1,0 +1,314 @@
+{
+  "seed": 20262027,
+  "dataset": "D2",
+  "protokol": "leave-one-batch-out-maju",
+  "macro_f1_mean": 0.7745157202758692,
+  "macro_f1_std": 0.09326211546334835,
+  "balanced_acc_mean": 0.8276765780938692,
+  "balanced_acc_std": 0.06721330535035569,
+  "per_lipatan": [
+    {
+      "n_uji": 1244,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.6660443784677924,
+      "balanced_accuracy": 0.7473318959001124,
+      "akurasi": 0.8086816720257235,
+      "lipatan": 1,
+      "batch_latih": "B1-B1",
+      "batch_uji": "B2",
+      "jarak_batch_dari_B1": 1,
+      "jarak_bulan_dari_B1": 8,
+      "jarak_bulan_dari_latih_akhir": 8,
+      "best_C": 1.0,
+      "best_class_weight": "balanced",
+      "inner_macro_f1": 0.0
+    },
+    {
+      "n_uji": 1586,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.7782711644912623,
+      "balanced_accuracy": 0.8225614132189476,
+      "akurasi": 0.8020176544766708,
+      "lipatan": 2,
+      "batch_latih": "B1-B2",
+      "batch_uji": "B3",
+      "jarak_batch_dari_B1": 2,
+      "jarak_bulan_dari_B1": 11,
+      "jarak_bulan_dari_latih_akhir": 3,
+      "best_C": 0.1,
+      "best_class_weight": "balanced",
+      "inner_macro_f1": 0.7043693141726703
+    },
+    {
+      "n_uji": 161,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.7608045828972764,
+      "balanced_accuracy": 0.8236870155038758,
+      "akurasi": 0.7391304347826086,
+      "lipatan": 3,
+      "batch_latih": "B1-B3",
+      "batch_uji": "B4",
+      "jarak_batch_dari_B1": 3,
+      "jarak_bulan_dari_B1": 13,
+      "jarak_bulan_dari_latih_akhir": 2,
+      "best_C": 5.0,
+      "best_class_weight": null,
+      "inner_macro_f1": 0.88517539825549
+    },
+    {
+      "n_uji": 197,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.9743624341026939,
+      "balanced_accuracy": 0.9741269841269842,
+      "akurasi": 0.9695431472081218,
+      "lipatan": 4,
+      "batch_latih": "B1-B4",
+      "batch_uji": "B5",
+      "jarak_batch_dari_B1": 4,
+      "jarak_bulan_dari_B1": 14,
+      "jarak_bulan_dari_latih_akhir": 1,
+      "best_C": 0.01,
+      "best_class_weight": "balanced",
+      "inner_macro_f1": 0.8175959911696259
+    },
+    {
+      "n_uji": 2300,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.6698098129742966,
+      "balanced_accuracy": 0.8111643457354046,
+      "akurasi": 0.7804347826086957,
+      "lipatan": 5,
+      "batch_latih": "B1-B5",
+      "batch_uji": "B6",
+      "jarak_batch_dari_B1": 5,
+      "jarak_bulan_dari_B1": 18,
+      "jarak_bulan_dari_latih_akhir": 4,
+      "best_C": 0.1,
+      "best_class_weight": null,
+      "inner_macro_f1": 0.9858164757228586
+    },
+    {
+      "n_uji": 3613,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.886684809762689,
+      "balanced_accuracy": 0.9003771476527612,
+      "akurasi": 0.8859673401605315,
+      "lipatan": 6,
+      "batch_latih": "B1-B6",
+      "batch_uji": "B7",
+      "jarak_batch_dari_B1": 6,
+      "jarak_bulan_dari_B1": 19,
+      "jarak_bulan_dari_latih_akhir": 1,
+      "best_C": 0.01,
+      "best_class_weight": "balanced",
+      "inner_macro_f1": 0.6897638358518118
+    },
+    {
+      "n_uji": 294,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.7361631304247797,
+      "balanced_accuracy": 0.805455192955193,
+      "akurasi": 0.6564625850340136,
+      "lipatan": 7,
+      "batch_latih": "B1-B7",
+      "batch_uji": "B8",
+      "jarak_batch_dari_B1": 7,
+      "jarak_bulan_dari_B1": 21,
+      "jarak_bulan_dari_latih_akhir": 2,
+      "best_C": 0.01,
+      "best_class_weight": "balanced",
+      "inner_macro_f1": 0.886684809762689
+    },
+    {
+      "n_uji": 470,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.7556048349951415,
+      "balanced_accuracy": 0.8177185410848778,
+      "akurasi": 0.7702127659574468,
+      "lipatan": 8,
+      "batch_latih": "B1-B8",
+      "batch_uji": "B9",
+      "jarak_batch_dari_B1": 8,
+      "jarak_bulan_dari_B1": 28,
+      "jarak_bulan_dari_latih_akhir": 7,
+      "best_C": 0.1,
+      "best_class_weight": null,
+      "inner_macro_f1": 0.900390655860695
+    },
+    {
+      "n_uji": 3600,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.742896334366891,
+      "balanced_accuracy": 0.7466666666666666,
+      "akurasi": 0.7466666666666667,
+      "lipatan": 9,
+      "batch_latih": "B1-B9",
+      "batch_uji": "B10",
+      "jarak_batch_dari_B1": 9,
+      "jarak_bulan_dari_B1": 34,
+      "jarak_bulan_dari_latih_akhir": 6,
+      "best_C": 0.1,
+      "best_class_weight": null,
+      "inner_macro_f1": 0.7556048349951415
+    }
+  ],
+  "drift_dari_B1": [
+    {
+      "n_uji": 1244,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.6660443784677924,
+      "balanced_accuracy": 0.7473318959001124,
+      "akurasi": 0.8086816720257235,
+      "batch_uji": "B2",
+      "jarak_batch": 1,
+      "jarak_bulan": 8
+    },
+    {
+      "n_uji": 1586,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.47693877654717126,
+      "balanced_accuracy": 0.5179743554264101,
+      "akurasi": 0.6355611601513241,
+      "batch_uji": "B3",
+      "jarak_batch": 2,
+      "jarak_bulan": 11
+    },
+    {
+      "n_uji": 161,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.3158969099450804,
+      "balanced_accuracy": 0.36305717054263564,
+      "akurasi": 0.5403726708074534,
+      "batch_uji": "B4",
+      "jarak_batch": 3,
+      "jarak_bulan": 13
+    },
+    {
+      "n_uji": 197,
+      "n_kelas_hadir": 5,
+      "macro_f1": 0.25906864125232276,
+      "balanced_accuracy": 0.4,
+      "akurasi": 0.3401015228426396,
+      "batch_uji": "B5",
+      "jarak_batch": 4,
+      "jarak_bulan": 14
+    },
+    {
+      "n_uji": 2300,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.2360253823919065,
+      "balanced_accuracy": 0.327661791247252,
+      "akurasi": 0.46347826086956523,
+      "batch_uji": "B6",
+      "jarak_batch": 5,
+      "jarak_bulan": 18
+    },
+    {
+      "n_uji": 3613,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.28758867084425976,
+      "balanced_accuracy": 0.4197451605684234,
+      "akurasi": 0.41350678106836425,
+      "batch_uji": "B7",
+      "jarak_batch": 6,
+      "jarak_bulan": 19
+    },
+    {
+      "n_uji": 294,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.3298555069743583,
+      "balanced_accuracy": 0.4879208754208754,
+      "akurasi": 0.32653061224489793,
+      "batch_uji": "B8",
+      "jarak_batch": 7,
+      "jarak_bulan": 21
+    },
+    {
+      "n_uji": 470,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.1702410707086995,
+      "balanced_accuracy": 0.3333333333333333,
+      "akurasi": 0.3425531914893617,
+      "batch_uji": "B9",
+      "jarak_batch": 8,
+      "jarak_bulan": 28
+    },
+    {
+      "n_uji": 3600,
+      "n_kelas_hadir": 6,
+      "macro_f1": 0.25303500524858613,
+      "balanced_accuracy": 0.34944444444444445,
+      "akurasi": 0.34944444444444445,
+      "batch_uji": "B10",
+      "jarak_batch": 9,
+      "jarak_bulan": 34
+    }
+  ],
+  "uji_beku_B8_B10": {
+    "n_uji": 4364,
+    "n_kelas_hadir": 6,
+    "macro_f1": 0.6729162126278071,
+    "balanced_accuracy": 0.6546611383288717,
+    "akurasi": 0.655820348304308,
+    "per_kelas": {
+      "etanol": {
+        "precision": 0.722735674676525,
+        "recall": 0.5658465991316932,
+        "f1": 0.6347402597402597,
+        "support": 691
+      },
+      "etilena": {
+        "precision": 0.9953917050691244,
+        "recall": 0.6306569343065693,
+        "f1": 0.7721179624664879,
+        "support": 685
+      },
+      "amonia": {
+        "precision": 0.9983164983164983,
+        "recall": 0.8013513513513514,
+        "f1": 0.889055472263868,
+        "support": 740
+      },
+      "asetaldehida": {
+        "precision": 0.4001883239171375,
+        "recall": 0.6002824858757062,
+        "f1": 0.480225988700565,
+        "support": 708
+      },
+      "aseton": {
+        "precision": 0.7873303167420814,
+        "recall": 0.6358099878197321,
+        "f1": 0.7035040431266847,
+        "support": 821
+      },
+      "toluena": {
+        "precision": 0.4663551401869159,
+        "recall": 0.694019471488178,
+        "f1": 0.557853549468977,
+        "support": 719
+      }
+    }
+  },
+  "model_final": {
+    "berkas": "hasil/model_P2.npz",
+    "sha256": "02cb14b256dc8d9896d1d75d23416bce263274f3e331eb689596fd8c318f93f5",
+    "dilatih_pada_batch": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "diuji_pada_batch": [
+      8,
+      9,
+      10
+    ],
+    "best_C_terpilih": 0.01,
+    "best_class_weight_terpilih": "balanced",
+    "estimasi_bobot_int8_byte": 768,
+    "estimasi_penyangga_kerja_byte": 536
+  }
+}

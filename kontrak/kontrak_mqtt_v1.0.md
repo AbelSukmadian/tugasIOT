@@ -59,16 +59,16 @@ Format: JSON UTF-8, ukuran maksimum **`4096 byte`**.
 ## 4. Muatan Spesifik per Topik
 
 ### 4.1 `telemetry/inference`
-- `model_id` (string, mis. `"P1-D1-v1"`)
+- `model_id` (string, mis. `"P2-D2-v1"`)
 - `model_sha256` (string, 64 karakter hex)
 - `tugas` (string: `"klasifikasi"` atau `"regresi"`)
-- `label` (string atau null; 12 kelas D1: `air`, `ace-0.1`, `ace-0.3`, `ace-1`, `eth-0.1`, `eth-0.3`, `eth-1`, `ace-0.1-eth-0.1`, `ace-0.1-eth-0.3`, `ace-0.1-eth-1`, `ace-0.3-eth-0.1`, `ace-1-eth-0.1`)
-- `label_idx` (integer `0..11` atau null)
-- `skor` (array of float panjang 12, tiap elemen `0.0..1.0`, atau null)
-- `nilai` (object atau null — null untuk tugas klasifikasi P1)
-- `nilai_satuan` (string atau null — null untuk tugas klasifikasi P1)
+- `label` (string atau null; 6 kelas gas D2: `etanol`, `etilena`, `amonia`, `asetaldehida`, `aseton`, `toluena`)
+- `label_idx` (integer `0..5` atau null)
+- `skor` (array of float panjang 6, tiap elemen `0.0..1.0`, atau null)
+- `nilai` (object atau null — null untuk tugas klasifikasi P2)
+- `nilai_satuan` (string atau null — null untuk tugas klasifikasi P2)
 - `latensi_inferensi_us` (integer `>= 0`, satuan mikrodetik)
-- `sumber_cuplikan` (string, mis. `"D1:day-1-morning:exp100"` untuk replay atau `"live"` untuk live)
+- `sumber_cuplikan` (string, mis. `"D2:batch08:baris00000"` untuk replay atau `"live"` untuk live)
 
 ### 4.2 `telemetry/raw`
 - `kanal` (array string, tetap selama satu sesi)
