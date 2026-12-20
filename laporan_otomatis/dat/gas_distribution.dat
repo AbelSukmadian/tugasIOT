@@ -1,7 +1,7 @@
 # idx gas_name count share_pct mean_win_conf_pct mean_class_prob_pct
-0 Ethanol 2226 18.30 76.05 18.66
-1 Ethylene 1603 13.18 62.91 11.35
-2 Ammonia 1235 10.16 95.23 14.18
-3 Acetaldehyde 2790 22.94 51.11 22.73
-4 Acetone 1448 11.91 88.20 13.29
-5 Toluene 2859 23.51 54.40 19.80
+0 Ethanol 2258 18.32 76.07 18.68
+1 Ethylene 1629 13.22 62.91 11.37
+2 Ammonia 1250 10.14 95.24 14.16
+3 Acetaldehyde 2827 22.94 51.08 22.73
+4 Acetone 1465 11.89 88.19 13.26
+5 Toluene 2897 23.50 54.43 19.79

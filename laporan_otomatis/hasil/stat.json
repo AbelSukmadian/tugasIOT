@@ -11,91 +11,91 @@
     }
   ],
   "baris_dikecualikan": 12,
-  "baris_dipakai": 12201,
+  "baris_dipakai": 12326,
   "devices": [
     {
-      "alasan": "boot",
+      "alasan": "will",
       "device_id": "g01-b01",
       "fw_version": "1.0.4",
-      "last_seen_utc": "2026-12-20 16:46:56Z",
+      "last_seen_utc": "2026-12-20 16:54:17Z",
       "mode": "replay",
       "slot_aktif": "A",
-      "status": "online",
+      "status": "offline",
       "tenant": "g01"
     }
   ],
   "gas_breakdown": [
     {
-      "count": 2239,
+      "count": 2258,
       "formula": "C2H5OH",
       "idx": 0,
       "key": "etanol",
-      "last_seen_utc": "2026-12-20 16:46:56Z",
-      "mean_class_prob_pct": 18.71,
+      "last_seen_utc": "2026-12-20 16:50:23Z",
+      "mean_class_prob_pct": 18.68,
       "mean_latency_ms": 0.315,
       "mean_win_conf_pct": 76.07,
       "name": "Ethanol",
-      "share_pct": 18.35
+      "share_pct": 18.32
     },
     {
-      "count": 1605,
+      "count": 1629,
       "formula": "C2H4",
       "idx": 1,
       "key": "etilena",
-      "last_seen_utc": "2026-12-20 16:46:19Z",
-      "mean_class_prob_pct": 11.33,
+      "last_seen_utc": "2026-12-20 16:50:52Z",
+      "mean_class_prob_pct": 11.37,
       "mean_latency_ms": 0.316,
-      "mean_win_conf_pct": 62.9,
+      "mean_win_conf_pct": 62.91,
       "name": "Ethylene",
-      "share_pct": 13.15
+      "share_pct": 13.22
     },
     {
-      "count": 1235,
+      "count": 1250,
       "formula": "NH3",
       "idx": 2,
       "key": "amonia",
-      "last_seen_utc": "2026-12-20 16:44:33Z",
-      "mean_class_prob_pct": 14.14,
+      "last_seen_utc": "2026-12-20 16:51:12Z",
+      "mean_class_prob_pct": 14.16,
       "mean_latency_ms": 0.316,
-      "mean_win_conf_pct": 95.23,
+      "mean_win_conf_pct": 95.24,
       "name": "Ammonia",
-      "share_pct": 10.12
+      "share_pct": 10.14
     },
     {
-      "count": 2799,
+      "count": 2827,
       "formula": "CH3CHO",
       "idx": 3,
       "key": "asetaldehida",
-      "last_seen_utc": "2026-12-20 16:46:50Z",
+      "last_seen_utc": "2026-12-20 16:51:10Z",
       "mean_class_prob_pct": 22.73,
       "mean_latency_ms": 0.317,
-      "mean_win_conf_pct": 51.11,
+      "mean_win_conf_pct": 51.08,
       "name": "Acetaldehyde",
       "share_pct": 22.94
     },
     {
-      "count": 1451,
+      "count": 1465,
       "formula": "C3H6O",
       "idx": 4,
       "key": "aseton",
-      "last_seen_utc": "2026-12-20 16:46:28Z",
-      "mean_class_prob_pct": 13.27,
+      "last_seen_utc": "2026-12-20 16:51:00Z",
+      "mean_class_prob_pct": 13.26,
       "mean_latency_ms": 0.317,
-      "mean_win_conf_pct": 88.21,
+      "mean_win_conf_pct": 88.19,
       "name": "Acetone",
       "share_pct": 11.89
     },
     {
-      "count": 2872,
+      "count": 2897,
       "formula": "C7H8",
       "idx": 5,
       "key": "toluena",
-      "last_seen_utc": "2026-12-20 16:46:25Z",
-      "mean_class_prob_pct": 19.82,
+      "last_seen_utc": "2026-12-20 16:50:58Z",
+      "mean_class_prob_pct": 19.79,
       "mean_latency_ms": 0.316,
-      "mean_win_conf_pct": 54.44,
+      "mean_win_conf_pct": 54.43,
       "name": "Toluene",
-      "share_pct": 23.54
+      "share_pct": 23.5
     }
   ],
   "jumlah_perangkat": 1,
@@ -241,28 +241,28 @@
   },
   "kelatenan_e2e_ms": {
     "maksimum": 16073.8,
-    "median": 667.7,
+    "median": 667.4,
     "min": 0.0,
-    "n": 12187,
-    "p95": 1057.2
+    "n": 12312,
+    "p95": 1057.1
   },
   "kelatenan_inferensi_us": {
     "maksimum": 2057.0,
     "median": 310.0,
     "min": 303.0,
-    "n": 12201,
+    "n": 12326,
     "p95": 329.0
   },
   "kelatenan_ms": {
     "maksimum": 2.057,
     "median": 0.31,
     "min": 0.303,
-    "n": 12201,
+    "n": 12326,
     "p95": 0.329
   },
   "kesehatan_penerimaan": {
-    "laju_penolakan_persen": 19.64,
-    "pesan_diterima": 17358,
+    "laju_penolakan_persen": 19.52,
+    "pesan_diterima": 17488,
     "pesan_ditolak": 4242,
     "pesan_duplikat": 23,
     "rincian_alasan_tolak": {
@@ -285,178 +285,178 @@
   "periode_awal": "2026-12-01",
   "recent_history": [
     {
-      "confidence_pct": 45.5,
+      "confidence_pct": 98.5,
       "device_id": "g01-b01",
       "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 326,
+      "label_key": "amonia",
+      "latency_ms": 0.32,
+      "latency_us": 324,
       "mode": "replay",
-      "source": "D2:batch10:row02506",
-      "ts_utc": "2026-12-20 16:46:56Z"
+      "source": "D2:batch10:row00401",
+      "ts_utc": "2026-12-20 16:51:12Z"
     },
     {
-      "confidence_pct": 82.9,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 325,
-      "mode": "replay",
-      "source": "D2:batch10:row01020",
-      "ts_utc": "2026-12-20 16:46:54Z"
-    },
-    {
-      "confidence_pct": 84.0,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 325,
-      "mode": "replay",
-      "source": "D2:batch10:row00998",
-      "ts_utc": "2026-12-20 16:46:52Z"
-    },
-    {
-      "confidence_pct": 44.1,
+      "confidence_pct": 30.7,
       "device_id": "g01-b01",
       "fw_version": "1.0.4",
       "label_key": "asetaldehida",
       "latency_ms": 0.33,
-      "latency_us": 328,
-      "mode": "replay",
-      "source": "D2:batch10:row01570",
-      "ts_utc": "2026-12-20 16:46:50Z"
-    },
-    {
-      "confidence_pct": 95.4,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 328,
-      "mode": "replay",
-      "source": "D2:batch10:row01150",
-      "ts_utc": "2026-12-20 16:46:48Z"
-    },
-    {
-      "confidence_pct": 93.5,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 329,
-      "mode": "replay",
-      "source": "D2:batch10:row01090",
-      "ts_utc": "2026-12-20 16:46:46Z"
-    },
-    {
-      "confidence_pct": 98.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
       "latency_us": 325,
       "mode": "replay",
-      "source": "D2:batch10:row01012",
-      "ts_utc": "2026-12-20 16:46:44Z"
-    },
-    {
-      "confidence_pct": 48.9,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 325,
-      "mode": "replay",
-      "source": "D2:batch10:row01962",
-      "ts_utc": "2026-12-20 16:46:42Z"
-    },
-    {
-      "confidence_pct": 83.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 326,
-      "mode": "replay",
-      "source": "D2:batch08:row00278",
-      "ts_utc": "2026-12-20 16:46:40Z"
-    },
-    {
-      "confidence_pct": 98.2,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 325,
-      "mode": "replay",
-      "source": "D2:batch10:row01268",
-      "ts_utc": "2026-12-20 16:46:38Z"
-    },
-    {
-      "confidence_pct": 79.1,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 325,
-      "mode": "replay",
-      "source": "D2:batch10:row01154",
-      "ts_utc": "2026-12-20 16:46:36Z"
-    },
-    {
-      "confidence_pct": 66.1,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "asetaldehida",
-      "latency_ms": 0.33,
-      "latency_us": 326,
-      "mode": "replay",
-      "source": "D2:batch10:row01822",
-      "ts_utc": "2026-12-20 16:46:34Z"
-    },
-    {
-      "confidence_pct": 94.4,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 326,
-      "mode": "replay",
-      "source": "D2:batch10:row01122",
-      "ts_utc": "2026-12-20 16:46:32Z"
+      "source": "D2:batch10:row02691",
+      "ts_utc": "2026-12-20 16:51:10Z"
     },
     {
       "confidence_pct": 97.2,
       "device_id": "g01-b01",
       "fw_version": "1.0.4",
-      "label_key": "etanol",
-      "latency_ms": 0.33,
-      "latency_us": 330,
+      "label_key": "amonia",
+      "latency_ms": 0.32,
+      "latency_us": 324,
       "mode": "replay",
-      "source": "D2:batch10:row00882",
-      "ts_utc": "2026-12-20 16:46:30Z"
+      "source": "D2:batch10:row03153",
+      "ts_utc": "2026-12-20 16:51:08Z"
     },
     {
-      "confidence_pct": 100.0,
+      "confidence_pct": 97.5,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 328,
+      "mode": "replay",
+      "source": "D2:batch10:row03219",
+      "ts_utc": "2026-12-20 16:51:06Z"
+    },
+    {
+      "confidence_pct": 94.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "amonia",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch09:row00267",
+      "ts_utc": "2026-12-20 16:51:04Z"
+    },
+    {
+      "confidence_pct": 31.6,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "asetaldehida",
+      "latency_ms": 0.33,
+      "latency_us": 329,
+      "mode": "replay",
+      "source": "D2:batch10:row02257",
+      "ts_utc": "2026-12-20 16:51:02Z"
+    },
+    {
+      "confidence_pct": 43.2,
       "device_id": "g01-b01",
       "fw_version": "1.0.4",
       "label_key": "aseton",
       "latency_ms": 0.32,
       "latency_us": 324,
       "mode": "replay",
-      "source": "D2:batch10:row01715",
-      "ts_utc": "2026-12-20 16:46:28Z"
+      "source": "D2:batch10:row02217",
+      "ts_utc": "2026-12-20 16:51:00Z"
+    },
+    {
+      "confidence_pct": 29.0,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "toluena",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch10:row00337",
+      "ts_utc": "2026-12-20 16:50:58Z"
+    },
+    {
+      "confidence_pct": 95.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 328,
+      "mode": "replay",
+      "source": "D2:batch09:row00189",
+      "ts_utc": "2026-12-20 16:50:56Z"
+    },
+    {
+      "confidence_pct": 55.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "asetaldehida",
+      "latency_ms": 0.33,
+      "latency_us": 325,
+      "mode": "replay",
+      "source": "D2:batch10:row01095",
+      "ts_utc": "2026-12-20 16:50:54Z"
+    },
+    {
+      "confidence_pct": 70.3,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "etilena",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch10:row01313",
+      "ts_utc": "2026-12-20 16:50:52Z"
+    },
+    {
+      "confidence_pct": 83.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "etilena",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch10:row01269",
+      "ts_utc": "2026-12-20 16:50:50Z"
+    },
+    {
+      "confidence_pct": 98.3,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "etilena",
+      "latency_ms": 0.34,
+      "latency_us": 336,
+      "mode": "replay",
+      "source": "D2:batch10:row01015",
+      "ts_utc": "2026-12-20 16:50:48Z"
+    },
+    {
+      "confidence_pct": 53.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "etilena",
+      "latency_ms": 0.34,
+      "latency_us": 338,
+      "mode": "replay",
+      "source": "D2:batch10:row01303",
+      "ts_utc": "2026-12-20 16:50:46Z"
+    },
+    {
+      "confidence_pct": 42.5,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.4",
+      "label_key": "etilena",
+      "latency_ms": 0.33,
+      "latency_us": 331,
+      "mode": "replay",
+      "source": "D2:batch10:row00227",
+      "ts_utc": "2026-12-20 16:50:44Z"
     }
   ],
   "sebaran_hasil_inferensi": {
-    "Acetaldehyde": 2799,
-    "Acetone": 1451,
-    "Ammonia": 1235,
-    "Ethanol": 2239,
-    "Ethylene": 1605,
-    "Toluene": 2872
+    "Acetaldehyde": 2827,
+    "Acetone": 1465,
+    "Ammonia": 1250,
+    "Ethanol": 2258,
+    "Ethylene": 1629,
+    "Toluene": 2897
   },
   "versi_pembangkit": "1.1.0"
 }
