@@ -1,4 +1,4 @@
-mod akuisisi;
+﻿mod akuisisi;
 mod diagnostik;
 mod inferensi;
 mod jaringan;
@@ -44,8 +44,8 @@ const DEVICE_ID: &str = match option_env!("DEVICE_ID") {
     None => "g01-b01",
 };
 
-const FW_VERSION: &str = "1.0.0";
-const FW_VERSION_CODE: u32 = 10000;
+const FW_VERSION: &str = "1.0.3";
+const FW_VERSION_CODE: u32 = 10003;
 const AMBANG_SELISIH_ACUAN: f32 = 0.05;
 const INFERENCE_INTERVAL_MS: u64 = 2_000; // <= 1 pesan/detik (Kontrak MQTT v1.0)
 const HEALTH_INTERVAL_MS: u64 = 60_000;   // <= 1 pesan/menit (Kontrak MQTT v1.0)

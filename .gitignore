@@ -5,3 +5,4 @@
 /.env
 /.venv
 /data/raw/
+/firmware_v1.*.bin

@@ -1,498 +1,102 @@
-# 🌡️ ESP32-S3 IoT Firmware
+# Sistem IoT Terintegrasi untuk Inferensi Sensor Gas (Kelas 5A & 5C)
 
-Firmware berbasis **Rust** untuk **ESP32-S3** yang membaca sensor DHT22 (suhu & kelembapan), mengirimkan data telemetri ke broker MQTT, mendukung **OTA (Over-the-Air) update** melalui perintah MQTT, dan menjalankan **inferensi model ML** via komponen C/C++.
-
----
-
-## 📋 Overview
-
-Project ini adalah firmware IoT untuk ESP32-S3 yang dibangun menggunakan bahasa **Rust** dengan framework [esp-idf-svc](https://github.com/esp-rs/esp-idf-svc). Firmware ini dirancang untuk:
-
-- Membaca data suhu dan kelembapan dari sensor **DHT22**
-- Menghubungkan perangkat ke jaringan **Wi-Fi**
-- Mengirim data **telemetri** (suhu, kelembapan, confidence ML, dll.) secara berkala ke broker **MQTT**
-- Menerima dan mengeksekusi perintah **OTA update** melalui MQTT untuk memperbarui firmware secara nirkabel
-- Menjalankan **inferensi model klasifikasi** menggunakan komponen C++ (`model_api`) yang terintegrasi via FFI
-- Mem-publish status perangkat (`device_id`, `fw`, `status`) saat pertama terhubung ke broker
-
-> **Versi firmware saat ini:** `0.14.0`
-
-> **Status implementasi:** firmware saat ini membaca DHT22 pada **GPIO4** setiap 2
-> detik, mengumpulkan 10 sampel suhu/kelembapan, menjalankan model Edge Impulse
-> (label `dingin`, `lembap`, `normal`), lalu mengirim telemetry ke topic MQTT
-> `esp32/{DEVICE_ID}/telemetry`. Wi-Fi dikelola lewat NVS dengan fallback
-> **SoftAP Captive Portal (`ESP32-Setup`)** serta konfigurasi jarak jauh via MQTT.
+> **Python (UCI D2 Drift) → TinyML `int8` ESP32-S3 (Embedded Rust) → MQTT v1.0 → Azure VM (Axum + PostgreSQL + Dasbor D1–D6) → OTA 10-Keadaan → Laporan PDF Otomatis (`gnuplot` + LaTeX)**
 
 ---
 
-## ✨ Fitur Utama
-
-| Fitur | Deskripsi |
-|-------|-----------|
-| 📡 **Wi-Fi + Captive Portal** | Simpan kredensial di NVS, fallback SoftAP `ESP32-Setup`, & remote update via MQTT |
-| 🌡️ **Sensor DHT22** | Membaca suhu (°C) dan kelembapan relatif (%) pada GPIO4 setiap 2 detik |
-| 📤 **MQTT Telemetry** | Mempublikasikan data JSON ke topik `esp32/{DEVICE_ID}/telemetry` |
-| 📊 **Status Publish** | Publikasi status `online` + versi firmware saat pertama konek MQTT |
-| 🧠 **Inferensi ML** | Klasifikasi 3 kelas (`dingin`, `lembap`, `normal`) via Edge Impulse C++ FFI |
-| 🔄 **OTA Update** | Menerima perintah OTA via MQTT, mengunduh & mem-flash firmware baru via HTTP |
-| 🔒 **OTA Version Guard** | Mengabaikan perintah OTA jika versi sama dengan yang sedang berjalan |
-| 💡 **LED Blink** | LED internal (GPIO48) berkedip sebagai heartbeat visual |
-| 🛡️ **Partisi Custom** | Flash 16MB dengan skema `factory + ota_0 + ota_1` (masing-masing 4MB) |
+## 1. Identitas Kelompok & Pembagian Kerja Sebenarnya
+- **Mata Kuliah**: Teknologi IoT, Semester 5 — Departemen Teknik Instrumentasi, ITS
+- **Kelas & Tenant**: Kelas 5A (Edge) & Kelas 5C (Platform Cloud) — Tenant **`g01`**, Perangkat **`g01-b01`**
+- **Anggota & Pembagian Kerja**:
+  - **Abel Sukmadian** (`abelsukmadian15@gmail.com`): mengerjakan keseluruhan rantai 5A (unduhan & kartu data D2, pelatihan Nested Forward CV anti-kebocoran, kuantisasi `int8` & ekspor otomatis ke `src/model.rs`, firmware modular Embedded Rust ESP32-S3, klien OTA 10-keadaan, uji papan fisik) dan 5C (Mosquitto ACL, layanan ingestion Rust Axum + PostgreSQL DLQ/deduplikasi, dasbor D1–D6, server OTA chunked MQTT, rantai laporan PDF otomatis `gnuplot` + LaTeX).
 
 ---
 
-## 🏗️ Arsitektur & Cara Kerja
+## 2. Perintah Tunggal (Build, Flash, Laporan Otomatis & Kompilasi Laporan)
 
-```
-┌──────────────────────────────────────────────────────┐
-│                     ESP32-S3                          │
-│                                                       │
-│  ┌──────────┐    ┌───────────────────────────────┐   │
-│  │  DHT22   │───▶│         Main Loop             │   │
-│  │ Sensor   │    │  - Baca suhu & kelembapan     │   │
-│  └──────────┘    │  - Inferensi model (FFI C++)  │   │
-│                  │  - Toggle LED heartbeat        │   │
-│                  │  - Proses pesan dari thread    │   │
-│                  └───────────────┬───────────────┘   │
-│                                  │                   │
-│                  ┌───────────────▼───────────────┐   │
-│                  │    MQTT Thread (terpisah)      │   │
-│                  │  - Terima event MQTT           │   │
-│                  │  - Parse perintah OTA          │   │
-│                  │  - Kirim ke main via mpsc      │   │
-│                  └───────────────┬───────────────┘   │
-│                                  │                   │
-│                  ┌───────────────▼───────────────┐   │
-│                  │        OTA Module              │   │
-│                  │  - Download firmware (HTTP)    │   │
-│                  │  - Flash ke partisi OTA        │   │
-│                  │  - Reboot otomatis (3 detik)   │   │
-│                  └───────────────────────────────┘   │
-└──────────────────────────────────────────────────────┘
-          │                           ▲
-          │ MQTT Publish              │ MQTT Subscribe
-          ▼                           │
-┌──────────────────────────────────────────────────────┐
-│                   MQTT Broker                         │
-│  Topik Publish  : esp32/{ID}/telemetry               │
-│                   esp32/{ID}/status                  │
-│  Topik Subscribe: esp32/{ID}/ota/command             │
-│                   esp32/{ID}/config/wifi             │
-└──────────────────────────────────────────────────────┘
-```
-
-### Alur Program
-
-1. **Inisialisasi** — Peripheral (GPIO, Wi-Fi, NVS) diinisialisasi; LED GPIO48 siap
-2. **Koneksi Wi-Fi** — Perangkat terhubung ke Wi-Fi secara blocking
-3. **Koneksi MQTT** — Client MQTT dibuat; thread terpisah (stack 12KB) membaca semua event MQTT
-4. **Subscribe OTA + Publish Status** — Setelah event `Connected`, subscribe ke topik OTA dan publish status `online`
-5. **Loop Utama (setiap 1 detik)**:
-   - Proses pesan dari thread MQTT (subscribe atau eksekusi OTA)
-   - Toggle LED heartbeat
-   - Log tick + versi firmware ke serial monitor
-
----
-
-## 📦 Format Payload MQTT
-
-### Topik Status: `esp32/{DEVICE_ID}/status`
-
-Dipublikasikan **otomatis** setiap kali perangkat terhubung ke broker MQTT.
-
-```json
-{
-  "device_id": "ESP32-S3-01",
-  "fw": "0.14.0",
-  "status": "online"
-}
-```
-
-### Topik Telemetri: `esp32/{DEVICE_ID}/telemetry`
-
-```json
-{
-  "device_id": "ESP32-S3-01",
-  "label": "normal",
-  "confidence": 92.5,
-  "inference_time_ms": 25,
-  "ram_usage_kb": 140,
-  "temperature": 30.3,
-  "humidity": 71.0,
-  "firmware_version": "0.14.0"
-}
-```
-
-### Topik Perintah OTA: `esp32/{DEVICE_ID}/ota/command`
-
-```json
-{
-  "version": "0.11.0",
-  "url": "http://your-server.com/firmware_v11.bin"
-}
-```
-
-> **Catatan:** Jika `version` sama dengan versi yang sedang berjalan, perintah OTA akan **diabaikan** secara otomatis.
-
-### Topik Konfigurasi Wi-Fi Jarak Jauh: `esp32/{DEVICE_ID}/config/wifi`
-
-```json
-{
-  "ssid": "NamaWiFiBaru",
-  "pass": "PasswordWiFiBaru"
-}
-```
-
-> **Catatan:** Setelah disimpan ke NVS, perangkat akan mem-publish status `wifi_updated` lalu otomatis reboot.
-
----
-
-## 🗂️ Struktur File
-
-```
-tugasIOT/
-├── src/
-│   ├── main.rs          # Entry point: Wi-Fi, MQTT, DHT22, TinyML, loop utama
-│   ├── ota.rs           # Modul OTA: download & flash firmware via HTTP
-│   ├── model.rs         # FFI binding ke komponen C++ model_api (Edge Impulse)
-│   └── wifi_config.rs   # NVS Wi-Fi storage & SoftAP Captive Portal (ESP32-Setup)
-├── components/
-│   └── model/
-│       ├── CMakeLists.txt      # Build config komponen C++
-│       ├── include/
-│       │   └── model_api.h     # Header FFI model classify
-│       └── model_api.cpp       # Implementasi inferensi model
-├── firmware.bin         # Binary firmware terbaru (untuk OTA)
-├── firmware_v3.bin      # Binary firmware v0.3.0
-├── firmware_v4.bin      # Binary firmware v0.4.0
-│   ... (v5 – v10)
-├── partitions.csv       # Tabel partisi custom (16MB flash)
-├── sdkconfig.defaults   # Konfigurasi ESP-IDF
-├── Cargo.toml           # Dependensi Rust
-├── build.rs             # Build script (embuild)
-└── rust-toolchain.toml  # Toolchain Rust esp
-```
-
----
-
-## 🛠️ Persyaratan
-
-### Hardware
-- **Board**: ESP32-S3 (flash 16MB)
-- **Sensor**: DHT22 terhubung ke **GPIO4** (dengan resistor pull-up internal / 10kΩ)
-- **LED**: Internal LED di **GPIO48** (built-in pada banyak board ESP32-S3)
-- **Koneksi**: Kabel USB ke komputer untuk flashing awal
-
-### Software
-- [Rust](https://rustup.rs/) dengan toolchain `esp`
-- [espup](https://github.com/esp-rs/espup) — instalasi toolchain Rust untuk ESP
-- [espflash](https://github.com/esp-rs/espflash) — tool flashing firmware
-- [cargo-espflash](https://github.com/esp-rs/espflash) — integrasi Cargo untuk flashing
-- MQTT client (contoh: [MQTTX](https://mqttx.app/), `mosquitto_pub`, atau dashboard IoT)
-
----
-
-## ⚙️ Instalasi & Setup
-
-### 1. Install Toolchain Rust ESP
-
+### Rantai Pembangkit Laporan PDF Otomatis 5C (1 Perintah di Azure VM)
 ```bash
-cargo install espup
-espup install
+cd ~/laporan_otomatis && set -a && source /etc/tinyml-backend.env && set +a && ./jalankan.sh 2026-12-01 2026-12-31
+```
+*(Juga tersedia langsung dari tombol **Generate PDF** pada dasbor `https://iotrust.duckdns.org/` via `GET /api/v1/report/pdf`).*
+
+### Kompilasi Laporan Akhir Mahasiswa (`dok/laporan.tex` → `dok/laporan.pdf`)
+```bash
+cd dok && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && bibtex laporan && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex
 ```
 
-Setelah instalasi, jalankan script environment yang dihasilkan:
-
+### Build & Flash Firmware ESP32-S3 (Windows PowerShell)
 ```powershell
-# Windows (PowerShell)
+# 1. Salin .env.contoh menjadi .env lalu isi kredensial perangkat (jangan pernah di-commit!)
 . $HOME\export-esp.ps1
-```
-
-### 2. Install espflash
-
-```bash
-cargo install espflash
-cargo install cargo-espflash
-```
-
-### 3. Clone Repository
-
-```bash
-git clone https://github.com/AbelSukmadian/tugasIOT.git
-cd tugasIOT
-```
-
-### 4. Konfigurasi Konstanta
-
-Edit konstanta di `src/main.rs` sesuai environment kamu:
-
-```rust
-const MQTT_URL:   &str = "mqtt://your-broker.com:1883";
-const MQTT_USER:  &str = "username_mqtt";
-const MQTT_PASS:  &str = "password_mqtt";
-const DEVICE_ID:  &str = "ESP32-S3-01";   // ID unik perangkat
-const FW_VERSION: &str = "0.14.0";        // Versi firmware saat ini
-```
-> Kredensial Wi-Fi tidak perlu di-hardcode — konfigurasi pertama kali dilakukan lewat SoftAP Captive Portal **`ESP32-Setup`** atau topik MQTT `esp32/{DEVICE_ID}/config/wifi`.
-
----
-
-## 🚀 Build & Flash
-
-### Build + Flash + Monitor (semua sekaligus)
-
-```bash
-cargo run
-```
-
-### Build saja (tanpa flash)
-
-```bash
-cargo build
-```
-
-### Flash firmware yang sudah di-build
-
-```bash
-espflash flash target/xtensa-esp32s3-espidf/debug/iot
-```
-
-### Monitor serial output
-
-```bash
-espflash monitor
-```
-
-### Cek info board sebelum flashing
-
-```bash
-espflash board-info
-```
-
----
-
-## 🔄 OTA Update — Panduan Lengkap
-
-OTA update memungkinkan kamu memperbarui firmware ESP32-S3 **tanpa kabel** langsung dari broker MQTT.
-
-### Prasyarat OTA
-
-1. Firmware awal sudah di-flash ke perangkat (via USB)
-2. Perangkat terhubung ke Wi-Fi dan MQTT broker
-3. File binary firmware baru (`.bin`) tersedia dan dapat diakses via **URL HTTP publik**
-
----
-
-### Langkah 1 — Build Firmware Baru
-
-Naikkan versi di `src/main.rs`:
-
-```rust
-const FW_VERSION: &str = "0.11.0"; // versi baru
-```
-
-Kemudian build:
-
-```bash
 cargo build --release
+espflash flash --partition-table partitions.csv --monitor target/xtensa-esp32s3-espidf/release/iot
 ```
 
-File binary ada di:
-```
-target/xtensa-esp32s3-espidf/release/iot
-```
-
-Konversi ke `.bin` dengan espflash:
-
-```bash
-espflash save-image --chip esp32s3 target/xtensa-esp32s3-espidf/release/iot firmware_v11.bin
-```
-
----
-
-### Langkah 2 — Host Firmware di Server HTTP
-
-Firmware harus dapat diakses oleh ESP32 via URL HTTP. Beberapa pilihan hosting:
-
-#### Opsi A: GitHub Releases (Direkomendasikan)
-
-Upload `firmware_v11.bin` sebagai asset di GitHub Release, lalu gunakan URL raw:
-```
-https://github.com/AbelSukmadian/tugasIOT/releases/download/v0.11.0/firmware_v11.bin
-```
-
-#### Opsi B: Server Lokal (untuk testing)
-
-Jalankan HTTP server sederhana di komputer yang **berada di jaringan yang sama** dengan ESP32:
-
-```bash
-# Python 3
-python -m http.server 8080
-
-# Atau dengan npx
-npx serve . -p 8080
-```
-
-URL firmware:
-```
-http://192.168.x.x:8080/firmware_v11.bin
-```
-
-> ⚠️ ESP32 harus bisa menjangkau URL ini. Pastikan IP komputer & ESP32 berada di subnet yang sama, atau gunakan URL publik.
-
----
-
-### Langkah 3 — Kirim Perintah OTA via MQTT
-
-Kirim pesan JSON ke topik:
-```
-esp32/ESP32-S3-01/ota/command
-```
-
-Isi payload:
-```json
-{
-  "version": "0.11.0",
-  "url": "http://192.168.1.100:8080/firmware_v11.bin"
-}
-```
-
-#### Menggunakan MQTTX (GUI)
-1. Buka MQTTX → Hubungkan ke broker
-2. Buat koneksi baru ke `mqtt://iotrust.duckdns.org:1883`
-3. Isi **Username** dan **Password** sesuai konfigurasi
-4. Pilih tab **Publish**
-5. Set topik: `esp32/ESP32-S3-01/ota/command`
-6. Paste payload JSON di atas → klik **Send**
-
-#### Menggunakan `mosquitto_pub` (CLI)
-
-```bash
-mosquitto_pub \
-  -h iotrust.duckdns.org \
-  -p 1883 \
-  -u "esp32_device" \
-  -P "password_mqtt" \
-  -t "esp32/ESP32-S3-01/ota/command" \
-  -m '{"version":"0.11.0","url":"http://192.168.1.100:8080/firmware_v11.bin"}'
+### Pelatihan & Ekspor Bobot Python D2 (5A)
+```powershell
+.\.venv\Scripts\python.exe py\muat_d2.py
+.\.venv\Scripts\python.exe py\praproses_d2.py --test
+.\.venv\Scripts\python.exe py\latih_d2.py
+.\.venv\Scripts\python.exe tools\ekspor_bobot_d2.py
+.\.venv\Scripts\python.exe tools\buat_vektor_acuan_d2.py
 ```
 
 ---
 
-### Langkah 4 — Pantau Proses OTA via Serial Monitor
-
-Jalankan monitor serial untuk melihat log OTA:
-
-```bash
-espflash monitor
-```
-
-Log yang akan muncul:
-
-```
-[INFO] Pesan MQTT Masuk! Topic: Some("esp32/ESP32-S3-01/ota/command") | Data: {"version":"0.11.0","url":"..."}
-[INFO] OTA diterima: v0.11.0 dari http://...
-[INFO] Starting OTA update from: http://...
-[INFO] OTA update initiated. Setting up HTTP client...
-[INFO] HTTP Response Status: 200
-[INFO] Downloaded and written 4096 bytes...
-[INFO] Downloaded and written 8192 bytes...
-...
-[INFO] Download complete. Total size: XXXXXX bytes
-[INFO] Finalizing OTA...
-[INFO] OTA Update successful! Rebooting in 3 seconds...
-=== Firmware v0.11.0 (LED Blink Dummy) mulai ===
-```
+## 3. Daftar Versi Perangkat Lunak & Lingkungan
+- **Python (5A lokal)**: Python `3.14` (`numpy 2.5.5`, `scikit-learn 1.10.0`, `scipy 1.18.1`, `pyyaml 6.0.5`, `paho-mqtt 2.2.0`, `jsonschema 4.26.0` — rincian lengkap di [hasil/lingkungan.txt](hasil/lingkungan.txt)).
+- **Embedded Rust (5A)**: Jalur B (`std` di atas ESP-IDF), `esp-idf-svc 0.52.1`, `serde 1.0`, `serde_json 1.0`, `embuild 0.33`, `espflash`, partisi custom 16MB ([partitions.csv](partitions.csv): `factory` 4MB + `ota_0` 4MB + `ota_1` 4MB).
+- **Platform Cloud (5C — Azure VM `iotrust.duckdns.org`)**:
+  - OS: Ubuntu Linux (`6.17.0-1022-azure`)
+  - Backend: Rust `axum 0.7`, `sqlx 0.7`, `rumqttc 0.24`, `tokio 1` ([platform/ingestion/main.rs](platform/ingestion/main.rs))
+  - Basis Data: PostgreSQL ([platform/basisdata/skema.sql](platform/basisdata/skema.sql))
+  - Broker MQTT: Eclipse Mosquitto (`:1883`, autentikasi per akun + ACL `/etc/mosquitto/acl`)
+  - Web Server & SSL: Nginx + Let's Encrypt (Certbot)
+  - Pembangkit Grafik & PDF: `gnuplot 6.0 patchlevel 0` & `pdfTeX 3.141592653 (TeX Live 2023/Debian)`
 
 ---
 
-### Alur OTA (Detail Teknis)
+## 4. Peta Berkas Keluaran ke Angka & Gambar di Laporan
 
-```
-MQTT Broker ──→ ESP32 MQTT Thread
-                    │ mpsc::channel
-                    ▼
-              Main Loop (try_recv)
-                    │ version check
-                    ├─ [sama]  → abaikan
-                    └─ [beda]  → spawn OTA Thread (stack 64KB)
-                                      │
-                                      ▼
-                              EspOta::initiate_update()
-                                      │
-                                      ▼
-                              HTTP GET firmware URL
-                              (chunk 4KB, heap-allocated)
-                                      │
-                                      ▼
-                              ota_update.write(chunk)  ←── loop
-                                      │
-                                      ▼
-                              ota_update.complete()
-                              (set boot partition)
-                                      │
-                                      ▼
-                              sleep(3s) → esp_restart()
-```
-
-| Langkah | Detail |
-|---------|--------|
-| **Version Guard** | Jika `version == FW_VERSION`, OTA diabaikan tanpa error |
-| **OTA Thread** | Dijalankan di thread terpisah dengan stack **64KB** untuk menghindari stack overflow |
-| **Buffer Download** | Buffer 4KB di-alokasikan di **heap** (bukan stack) menggunakan `Box<[u8]>` |
-| **Partisi Boot** | `ota_update.complete()` secara otomatis menandai partisi OTA aktif untuk boot berikutnya |
-| **Rollback** | Jika firmware baru crash sebelum memanggil `ota_mark_valid`, ESP-IDF dapat rollback ke partisi sebelumnya |
+| Elemen di `dok/laporan.pdf` | Berkas Sumber Data / Bukti |
+|-----------------------------|----------------------------|
+| Kartu Data D2 (`13.910` baris, `128` fitur, `6` gas, `10` batch) | [data/kartu_data_D2.md](data/kartu_data_D2.md), [data/checksums_D2.sha256](data/checksums_D2.sha256) |
+| Pembekuan Manifes Uji (`B1–B7` latih, `B8–B10` uji) | [hasil/manifes_uji_D2.json](hasil/manifes_uji_D2.json) + `.sha256` (commit `24a58c6` sebelum tuning `71aca05`) |
+| Tabel Ringkasan Metrik D2 (Baseline vs Utama vs Holdout vs Drift B1) | [hasil/metrik_baseline_D2.json](hasil/metrik_baseline_D2.json), [hasil/metrik_utama_D2.json](hasil/metrik_utama_D2.json), [hasil/skor_per_lipatan_D2.csv](hasil/skor_per_lipatan_D2.csv), [hasil/matriks_kerancuan_D2.csv](hasil/matriks_kerancuan_D2.csv) |
+| Gambar 1 — Kinerja D2 terhadap Jarak Bulan (`gbr/skor_per_lipatan.pdf`) | [laporan_otomatis/dat/skor_per_lipatan_D2.dat](laporan_otomatis/dat/skor_per_lipatan_D2.dat) & [laporan_otomatis/gnuplot/skor_per_lipatan.gp](laporan_otomatis/gnuplot/skor_per_lipatan.gp) |
+| Bobot Kuantisasi `int8` (`768 byte` $\le 16.384$ byte) | [src/model.rs](src/model.rs), [hasil/model_rs.sha256](hasil/model_rs.sha256), [hasil/dampak_kuantisasi_D2.json](hasil/dampak_kuantisasi_D2.json) |
+| Uji 100 Vektor Acuan di Papan Fisik ESP32-S3 (`selisih_maks=0.010339`, `beda_label=1/100`) | [hasil/uji_acuan_papan.csv](hasil/uji_acuan_papan.csv), [hasil/vektor_acuan_D2.csv](hasil/vektor_acuan_D2.csv) |
+| Benchmark Latensi 1.000x di Papan Fisik (`med=175 µs`, `p95=220 µs`, `maks=233 µs`) | [hasil/waktu_inferensi.csv](hasil/waktu_inferensi.csv) |
+| Validasi Skema DLQ (`T-ING-01..05`) & Deduplikasi QoS 1 (`T-MQTT-04`) | [hasil/surat_mati_contoh.csv](hasil/surat_mati_contoh.csv), [hasil/penghitung_penerimaan.csv](hasil/penghitung_penerimaan.csv), [hasil/bukti_dedup.log](hasil/bukti_dedup.log) |
+| Skenario OTA (`T-OTA-01..07`) & Gambar 2 — Diagram Waktu OTA (`gbr/ota_timeline.pdf`) | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), [laporan_otomatis/dat/ota_timeline.dat](laporan_otomatis/dat/ota_timeline.dat), [laporan_otomatis/gnuplot/ota_timeline.gp](laporan_otomatis/gnuplot/ota_timeline.gp) |
+| OTA Fisik Sukses di ESP32-S3 (`1.0.1` → `1.0.2` → `1.0.3`, Slot `A` → `B`, `1407/1407` `CONFIRMED`) | Log PostgreSQL `ota_campaigns` & `ota_status_log` di Azure VM |
+| Laporan Otomatis 5C (`T-REP-01..03`) | [laporan_otomatis/hasil/laporan_20261218.pdf](laporan_otomatis/hasil/laporan_20261218.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) + `.sha256` |
 
 ---
 
-### Troubleshooting OTA
-
-| Masalah | Kemungkinan Penyebab | Solusi |
-|---------|----------------------|--------|
-| `HTTP request failed with status: 404` | URL firmware salah atau file tidak ada | Periksa URL dan pastikan file `.bin` tersedia |
-| `OTA diabaikan` | Versi sama dengan yang sedang berjalan | Naikkan `version` di payload JSON |
-| Download berhenti di tengah | Koneksi Wi-Fi tidak stabil | Pastikan sinyal Wi-Fi kuat, coba lagi |
-| Perangkat tidak reboot | OTA thread error sebelum selesai | Lihat log serial untuk error detail |
-| `Gagal parsing JSON OTA` | Format JSON salah | Pastikan payload memiliki field `version` dan `url` |
+## 5. Daftar Butir yang Belum Selesai (Status Terbuka)
+1. **Mode `live` dengan larik sensor gas fisik (`T-LIV-01`)**: jalur `ModeOperasi::Live` sudah tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik sensor gas & ADC eksternal belum tersedia ([dok/catatan_kalibrasi.md](dok/catatan_kalibrasi.md)).
+2. **Sesi telemetri kontinu 30 menit (`I2`) & uji ketahanan cabut daya/broker (`I6`)**: telemetri nyata `synthetic=false` dan OTA fisik `1.0.3` (`I3`) sudah terbukti berjalan; perekaman berita acara 30 menit penuh & uji ketahanan akan dijalankan pada sesi integrasi akhir.
+3. **Uji gagal boot watchdog perangkat keras (`T-OTA-05`)**: telah diuji pada level simulasi FSM via broker/DB nyata; pengujian firmware `-failtest` pada flash fisik menyusul.
 
 ---
 
-## 💾 Skema Partisi Flash (16MB)
-
-| Nama | Tipe | Ukuran | Keterangan |
-|------|------|--------|------------|
-| `nvs` | data | 16KB | Non-volatile storage |
-| `otadata` | data | 8KB | Metadata partisi OTA aktif |
-| `phy_init` | data | 4KB | Kalibrasi RF |
-| `factory` | app | 4MB | Firmware bawaan (factory) |
-| `ota_0` | app | 4MB | Slot OTA pertama |
-| `ota_1` | app | 4MB | Slot OTA kedua |
+## 6. Daftar Pernyataan `[PERLU VERIFIKASI]`
+- **Pembacaan sensor gas fisik & hanyutan garis dasar (`T-LIV-01`) `[PERLU VERIFIKASI]`** — perangkat keras larik sensor gas & ADC fisik belum tersedia.
+- **Watchdog rollback gagal boot perangkat keras (`T-OTA-05`) `[PERLU VERIFIKASI]`** — belum menjalankan biner sengaja-crash pada flash fisik ESP32-S3.
+- **Pembandingan statistik antarperangkat (Tabel 12.1) `[PERLU VERIFIKASI]`** — baru terdapat 1 perangkat fisik terdaftar (`g01-b01`), sedangkan uji pembandingan membutuhkan $\ge 2$ perangkat.
 
 ---
 
-## 📚 Dependensi Utama
-
-| Crate | Kegunaan |
-|-------|----------|
-| `esp-idf-svc` | Wi-Fi, MQTT, HTTP, OTA, GPIO |
-| `dht-sensor` | Membaca sensor DHT22 |
-| `serde` + `serde_json` | Serialisasi/deserialisasi JSON |
-| `anyhow` | Error handling |
-| `log` | Logging ke serial monitor |
-| `embuild` | Build system ESP-IDF |
+## 7. Pernyataan Keamanan & Catatan Rotasi Kredensial (Bagian 17.1)
+- **Arsip kode sumber dan konfigurasi aktif tidak memuat kata sandi, token, maupun kunci privat.** Seluruh kredensial firmware dibaca saat compile oleh [build.rs](build.rs) dari berkas lokal `.env` (tercantum di [.gitignore](.gitignore); templat kosong di [.env.contoh](.env.contoh)).
+- **Catatan insiden & rotasi kredensial (`2026-12-16`)**:
+  - Pada commit awal (`f77d5b2` dan sebelumnya), kredensial MQTT lama (`esp32_device`) sempat ter-hardcode di `src/main.rs` dan ikut masuk pada biner lama `firmware_v3.bin`–`firmware_v14.bin`.
+  - **Tindakan penutupan risiko**: akun lama `esp32_device` telah **dicabut total** dari Mosquitto (`Connection Refused: not authorised`), diganti dengan akun terpisah `g01-b01` (perangkat) dan `backend_5c` (platform) dengan kata sandi acak baru, serta diterapkan **ACL Mosquitto** (`/etc/mosquitto/acl`) yang melarang perangkat menerbitkan ke `ota/offer` maupun `ota/chunk`.
 
 ---
 
-## 📝 Lisensi
-
-Project ini dibuat sebagai **Tugas IoT** oleh [Abel Sukmadian](mailto:abelsukmadian15@gmail.com).
-
----
-
-## 🔐 Catatan Keamanan & Rotasi Kredensial (Bagian 17.1)
-
-- Pada commit terdahulu (`f77d5b2` dan sebelumnya), kredensial MQTT (`esp32_device`) sempat ter-hardcode di `src/main.rs`.
-- **Tindakan perbaikan (2026-12-16):**
-  1. Kredensial dihapus dari `src/main.rs` dan dipindahkan ke injeksi build-time via `build.rs` dari berkas lokal `.env` (tercantum di `.gitignore`; templat tersedia di `.env.contoh`).
-  2. Akun lama `esp32_device` telah dicabut dari broker Mosquitto, diganti dengan akun terpisah `g01-b01` (perangkat) dan `backend_5c` (platform) dengan kata sandi acak baru.
-  3. ACL Mosquitto (`/etc/mosquitto/acl`) diterapkan sehingga perangkat hanya dapat mengakses `iot5/g01/g01-b01/#` dan dilarang menerbitkan ke `ota/offer` maupun `ota/chunk`.
+## Atribusi Himpunan Data (CC BY 4.0)
+- **Gas Sensor Array Drift Dataset at Different Concentrations (D2)** — Donatur: A. Vergara (2013-10-22), UCI Machine Learning Repository, DOI: `10.24432/C5MK6M`, Lisensi **CC BY 4.0** (https://archive.ics.uci.edu/dataset/270/gas+sensor+array+drift+dataset).
+- Rujukan artikel: A. Vergara et al., *Sensors and Actuators B: Chemical*, vol. 166-167, pp. 320–329, 2012; I. Rodriguez-Lujan et al., *Chemometrics and Intelligent Laboratory Systems*, vol. 130, pp. 123–134, 2014.
