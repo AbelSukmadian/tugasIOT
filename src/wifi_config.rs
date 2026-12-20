@@ -315,6 +315,7 @@ fn write_resp_all(
 pub fn start_captive_portal(
     blocking_wifi: &mut BlockingWifi<&mut EspWifi<'static>>,
     nvs_partition: EspDefaultNvsPartition,
+    indikator: &mut crate::indikator::Indikator<'_>,
 ) -> anyhow::Result<()> {
     info!("=== Memulai SoftAP Captive Portal: '{}' ===", AP_SSID);
 
@@ -439,6 +440,7 @@ pub fn start_captive_portal(
 
     // Loop pemantau: tunggu jika form sudah disubmit dan disimpan, lalu restart
     loop {
+        indikator.tick();
         FreeRtos::delay_ms(500);
         let trigger = { *should_restart.lock().unwrap() };
         if trigger {

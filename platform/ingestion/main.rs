@@ -75,6 +75,9 @@ impl DeclaredSchema {
                 topic_required.insert(subtopic.to_string(), reqs);
             }
         }
+        if let Some(ota_ack_def) = defs.get("ota_ack") {
+            topic_required.insert("ota/ack".to_string(), extract_req(ota_ack_def));
+        }
 
         Self {
             expected_version,
@@ -312,6 +315,60 @@ async fn handle_iot5_message(
             .await;
             return;
         }
+    }
+
+    // Khusus ota/ack (Lampiran B.3): skema ota_ack tidak mewarisi #/$defs/common (tanpa msg_id)
+    if subtopic == "ota/ack" {
+        if let Some(reqs) = schema.topic_required.get("ota/ack") {
+            for field in reqs {
+                if v.get(field).is_none() {
+                    write_dead_letter(
+                        db,
+                        topic,
+                        topic_device_id,
+                        &format!("medan_hilang:{}", field),
+                        &schema.expected_version,
+                        &raw_str,
+                    )
+                    .await;
+                    return;
+                }
+            }
+        }
+        let device_id = match v["device_id"].as_str() {
+            Some(s) => s,
+            None => {
+                write_dead_letter(db, topic, topic_device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                return;
+            }
+        };
+        if device_id != topic_device_id {
+            write_dead_letter(db, topic, topic_device_id, "id_tidak_cocok", &schema.expected_version, &raw_str).await;
+            return;
+        }
+        let campaign_id = sanitize_text(v["campaign_id"].as_str().unwrap_or(""), 64);
+        let seq = match v["seq"].as_i64() {
+            Some(n) if n >= 0 => n as i32,
+            _ => {
+                write_dead_letter(db, topic, device_id, "tipe_salah", &schema.expected_version, &raw_str).await;
+                return;
+            }
+        };
+        let diterima = v["diterima"].as_bool().unwrap_or(false);
+        let hash_ok = v["chunk_hash_cocok"].as_bool().unwrap_or(false);
+        if diterima && hash_ok && !campaign_id.is_empty() {
+            let _ = sqlx::query(
+                "UPDATE ota_campaigns
+                 SET chunk_diterima = GREATEST(chunk_diterima, $1), updated_at = now()
+                 WHERE campaign_id = $2",
+            )
+            .bind(seq + 1)
+            .bind(&campaign_id)
+            .execute(db)
+            .await;
+        }
+        bump_counter(db, device_id, 1, 0, 0).await;
+        return;
     }
 
     // V3: Medan wajib umum & spesifik subtopik dari skema terdeklarasi
@@ -701,13 +758,14 @@ async fn main() {
     opts.set_keep_alive(Duration::from_secs(30));
 
     let (mqtt_client, mut eventloop) = AsyncClient::new(opts, 64);
-    for topic_filter in [
+    let topics: [&str; 5] = [
         "iot5/+/+/telemetry/#",
         "iot5/+/+/event/#",
         "iot5/+/+/state/#",
         "iot5/+/+/ota/status",
         "iot5/+/+/ota/ack",
-    ] {
+    ];
+    for topic_filter in topics {
         mqtt_client
             .subscribe(topic_filter, QoS::AtLeastOnce)
             .await
@@ -716,9 +774,16 @@ async fn main() {
 
     let db_clone = pool.clone();
     let schema_clone = schema.clone();
+    let mqtt_sub = mqtt_client.clone();
     tokio::spawn(async move {
         loop {
             match eventloop.poll().await {
+                Ok(Event::Incoming(Packet::ConnAck(_))) => {
+                    // Auto-resubscribe setiap kali broker tersambung ulang (ketahanan I6)
+                    for topic_filter in topics {
+                        let _ = mqtt_sub.subscribe(topic_filter, QoS::AtLeastOnce).await;
+                    }
+                }
                 Ok(Event::Incoming(Packet::Publish(p))) => {
                     if p.topic.starts_with("iot5/") {
                         handle_iot5_message(&db_clone, &schema_clone, &p.topic, &p.payload).await;
@@ -727,7 +792,7 @@ async fn main() {
                 Ok(_) => {}
                 Err(e) => {
                     eprintln!("MQTT error: {e:?}");
-                    tokio::time::sleep(Duration::from_secs(3)).await;
+                    tokio::time::sleep(Duration::from_secs(1)).await;
                 }
             }
         }

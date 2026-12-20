@@ -1,10 +1,10 @@
-# Masukan: dat/ota_timeline.dat
-# Kolom: 1 indeks_skenario 2 t_mulai_s 3 t_selesai_s 4 kode_keadaan
+# Input: dat/ota_timeline.dat
+# Col: 1 scenario_index | 2 t_start_s | 3 t_end_s | 4 state_color_code
 load "gnuplot/umum.gp"
 set output "gbr/ota_timeline.pdf"
 
-set xlabel "Waktu sejak kampanye dimulai (s)"
-set ylabel "Indeks Skenario OTA (0..4)"
+set xlabel "Elapsed Time Since Campaign Start (s)"
+set ylabel "OTA Verification Scenario Index (0..4)"
 set yrange [-0.5:4.5]
 set ytics 1
 unset grid

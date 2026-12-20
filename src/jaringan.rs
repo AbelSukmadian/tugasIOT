@@ -1,5 +1,6 @@
 //! Modul jaringan: Wi-Fi (NVS + fallback Captive Portal), sinkronisasi SNTP UTC, dan koneksi MQTT + LWT.
 
+use crate::indikator::{Indikator, StatusIndikator};
 use crate::wifi_config;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::delay::FreeRtos;
@@ -14,7 +15,9 @@ pub fn hubungkan_wifi(
     modem: Modem<'static>,
     sys_loop: EspSystemEventLoop,
     nvs: EspDefaultNvsPartition,
+    indikator: &mut Indikator<'_>,
 ) -> anyhow::Result<Box<EspWifi<'static>>> {
+    indikator.set_status(StatusIndikator::BelumKonekWifi);
     let mut wifi = Box::new(EspWifi::new(modem, sys_loop.clone(), Some(nvs.clone()))?);
     let mut blocking_wifi = BlockingWifi::wrap(wifi.as_mut(), sys_loop.clone())?;
 
@@ -40,14 +43,19 @@ pub fn hubungkan_wifi(
 
         if blocking_wifi.set_configuration(&client_config).is_ok() && blocking_wifi.start().is_ok() {
             for attempt in 1..=3 {
+                indikator.tick();
                 info!("Mencoba menghubungkan ke WiFi '{}' (percobaan {}/3)...", ssid, attempt);
                 if blocking_wifi.connect().is_ok() && blocking_wifi.wait_netif_up().is_ok() {
                     is_connected = true;
                     info!("Wi-Fi terhubung!");
+                    indikator.set_status(StatusIndikator::KonekWifi);
                     break;
                 }
                 warn!("Gagal terhubung, mencoba ulang dalam 2 detik...");
-                FreeRtos::delay_ms(2000);
+                for _ in 0..4 {
+                    indikator.tick();
+                    FreeRtos::delay_ms(500);
+                }
             }
         }
     } else {
@@ -56,8 +64,9 @@ pub fn hubungkan_wifi(
 
     if !is_connected {
         warn!("Masuk ke mode SoftAP Captive Portal...");
+        indikator.set_status(StatusIndikator::CaptivePortal);
         let _ = blocking_wifi.stop();
-        wifi_config::start_captive_portal(&mut blocking_wifi, nvs)?;
+        wifi_config::start_captive_portal(&mut blocking_wifi, nvs, indikator)?;
     }
 
     Ok(wifi)

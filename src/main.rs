@@ -1,5 +1,6 @@
-﻿mod akuisisi;
+mod akuisisi;
 mod diagnostik;
+mod indikator;
 mod inferensi;
 mod jaringan;
 mod model;
@@ -12,10 +13,10 @@ use akuisisi::{Akuisisi, ModeOperasi};
 use diagnostik::Diagnostik;
 use esp_idf_svc::eventloop::EspSystemEventLoop;
 use esp_idf_svc::hal::delay::FreeRtos;
-use esp_idf_svc::hal::gpio::{Level, PinDriver};
 use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::mqtt::client::{EspMqttClient, EventPayload, QoS};
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
+use indikator::{Indikator, StatusIndikator};
 use log::{error, info, warn};
 use ota::{OtaAckPayload, OtaChunk, OtaClientFsm, OtaOffer, OtaState, OtaStatusPayload};
 use serde::Deserialize;
@@ -44,8 +45,8 @@ const DEVICE_ID: &str = match option_env!("DEVICE_ID") {
     None => "g01-b01",
 };
 
-const FW_VERSION: &str = "1.0.3";
-const FW_VERSION_CODE: u32 = 10003;
+const FW_VERSION: &str = "1.0.4";
+const FW_VERSION_CODE: u32 = 10004;
 const AMBANG_SELISIH_ACUAN: f32 = 0.05;
 const INFERENCE_INTERVAL_MS: u64 = 2_000; // <= 1 pesan/detik (Kontrak MQTT v1.0)
 const HEALTH_INTERVAL_MS: u64 = 60_000;   // <= 1 pesan/menit (Kontrak MQTT v1.0)
@@ -161,8 +162,8 @@ fn main() -> anyhow::Result<()> {
     let sys_loop = EspSystemEventLoop::take()?;
     let nvs = EspDefaultNvsPartition::take()?;
 
-    let mut led = PinDriver::output(peripherals.pins.gpio48)?;
-    let _wifi = jaringan::hubungkan_wifi(peripherals.modem, sys_loop, nvs.clone())?;
+    let mut indikator = Indikator::new(peripherals.pins.gpio48, peripherals.pins.gpio2)?;
+    let _wifi = jaringan::hubungkan_wifi(peripherals.modem, sys_loop, nvs.clone(), &mut indikator)?;
     let _sntp = jaringan::mulai_sntp();
 
     let mode_operasi = ModeOperasi::Replay;
@@ -245,7 +246,6 @@ fn main() -> anyhow::Result<()> {
 
     let mut limiter_inf = PembatasLaju::new(INFERENCE_INTERVAL_MS);
     let mut limiter_health = PembatasLaju::new(HEALTH_INTERVAL_MS);
-    let mut led_state = false;
 
     loop {
         while let Ok(msg) = rx.try_recv() {
@@ -288,8 +288,10 @@ fn main() -> anyhow::Result<()> {
                             ota_fsm.reset_ke_idle();
                             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some("kampanye_selesai"));
                             self_test_selesai = true;
+                            indikator.tampilkan_ota_selesai_confirmed();
                         } else {
                             error!("SELF_TEST OTA GAGAL! Memicu rollback ke slot lama...");
+                            indikator.tampilkan_ota_gagal();
                             ota_fsm.transition(OtaState::RolledBack);
                             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some("self_test_gagal"));
                             FreeRtos::delay_ms(1000);
@@ -297,28 +299,37 @@ fn main() -> anyhow::Result<()> {
                         }
                     } else {
                         terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, None);
+                        if ota_fsm.state == OtaState::Idle {
+                            indikator.set_status(StatusIndikator::KonekWifi);
+                        }
                     }
                 }
                 Msg::Disconnected => {
                     diag.reconnect_count += 1;
                     warn!("MQTT terputus (reconnect_count={})", diag.reconnect_count);
+                    if ota_fsm.state == OtaState::Idle {
+                        indikator.set_status(StatusIndikator::MqttPutus);
+                    }
                 }
                 Msg::OtaOffer(offer) => {
                     let up = diagnostik::uptime_ms();
                     match ota_fsm.terima_offer(offer, up) {
                         Ok(()) => {
+                            indikator.set_status(StatusIndikator::MenerimaOta);
                             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, None);
                         }
                         Err(alasan) => {
                             warn!("Manifes OTA ditolak: {}", alasan);
                             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some(alasan));
                             ota_fsm.reset_ke_idle();
+                            indikator.tampilkan_ota_gagal();
                         }
                     }
                 }
                 Msg::OtaChunk(chunk) => {
                     match ota_fsm.terima_chunk(&chunk) {
                         Ok((hash_ok, done)) => {
+                            indikator.denyut_ota_chunk();
                             let ack = OtaAckPayload {
                                 schema_version: SCHEMA_VERSION,
                                 campaign_id: &chunk.campaign_id,
@@ -336,13 +347,15 @@ fn main() -> anyhow::Result<()> {
                                         terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, None);
                                         ota_fsm.transition(OtaState::Rebooting);
                                         terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, None);
-                                        FreeRtos::delay_ms(1500);
+                                        indikator.tampilkan_ota_siap_reboot();
+                                        FreeRtos::delay_ms(500);
                                         unsafe { esp_idf_svc::sys::esp_restart(); }
                                     }
                                     Err(alasan) => {
                                         error!("Verifikasi OTA gagal: {}", alasan);
                                         terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some(alasan));
                                         ota_fsm.reset_ke_idle();
+                                        indikator.tampilkan_ota_gagal();
                                     }
                                 }
                             }
@@ -351,6 +364,7 @@ fn main() -> anyhow::Result<()> {
                             warn!("Gagal memproses potongan OTA: {}", alasan);
                             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some(alasan));
                             ota_fsm.reset_ke_idle();
+                            indikator.tampilkan_ota_gagal();
                         }
                     }
                 }
@@ -389,6 +403,7 @@ fn main() -> anyhow::Result<()> {
             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some("unduh_tidak_lengkap"));
             ota_fsm.reset_ke_idle();
             terbitkan_ota_status(&mut client, &topic_ota_status, &mut diag, &ota_fsm, mode_operasi, slot_aktif, Some("kampanye_dibatalkan"));
+            indikator.tampilkan_ota_gagal();
         }
 
         // Publikasi telemetry/inference sesuai batas laju Kontrak MQTT v1.0
@@ -417,6 +432,8 @@ fn main() -> anyhow::Result<()> {
                     if let Err(e) = client.publish(&topic_inference, QoS::AtLeastOnce, false, &payload) {
                         diag.publish_gagal_count += 1;
                         warn!("Gagal publish inference: {:?}", e);
+                    } else {
+                        indikator.denyut_telemetri();
                     }
                 }
             }
@@ -449,8 +466,7 @@ fn main() -> anyhow::Result<()> {
             }
         }
 
-        led_state = !led_state;
-        led.set_level(if led_state { Level::High } else { Level::Low })?;
+        indikator.tick();
         FreeRtos::delay_ms(200);
     }
 }

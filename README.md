@@ -1,102 +1,394 @@
-# Sistem IoT Terintegrasi untuk Inferensi Sensor Gas (Kelas 5A & 5C)
+# Sistem IoT Terintegrasi: Inferensi TinyML Sensor Gas Berbasis Embedded Rust (ESP32-S3) & Cloud Platform
 
-> **Python (UCI D2 Drift) → TinyML `int8` ESP32-S3 (Embedded Rust) → MQTT v1.0 → Azure VM (Axum + PostgreSQL + Dasbor D1–D6) → OTA 10-Keadaan → Laporan PDF Otomatis (`gnuplot` + LaTeX)**
+> **End-to-End Edge-to-Cloud TinyML Pipeline**  
+> Pelatihan Anti-Drift Python (UCI Dataset D2 · 6 Gas · 128 Fitur) → Kuantisasi `int8` (`768 Byte`) → Firmware Modular **Embedded Rust ESP32-S3** (Indikator RGB WS2812B & Dual-Slot OTA) → **Kontrak MQTT v1.0** (ACL & LWT) → **Azure Cloud Backend** (Rust Axum + PostgreSQL + DLQ + Deduplikasi) → **Real-Time 6-Gas Web Dashboard** → **Automated English PDF Reporting** (`gnuplot` + `pdflatex`).
 
----
-
-## 1. Identitas Kelompok & Pembagian Kerja Sebenarnya
-- **Mata Kuliah**: Teknologi IoT, Semester 5 — Departemen Teknik Instrumentasi, ITS
-- **Kelas & Tenant**: Kelas 5A (Edge) & Kelas 5C (Platform Cloud) — Tenant **`g01`**, Perangkat **`g01-b01`**
-- **Anggota & Pembagian Kerja**:
-  - **Abel Sukmadian** (`abelsukmadian15@gmail.com`): mengerjakan keseluruhan rantai 5A (unduhan & kartu data D2, pelatihan Nested Forward CV anti-kebocoran, kuantisasi `int8` & ekspor otomatis ke `src/model.rs`, firmware modular Embedded Rust ESP32-S3, klien OTA 10-keadaan, uji papan fisik) dan 5C (Mosquitto ACL, layanan ingestion Rust Axum + PostgreSQL DLQ/deduplikasi, dasbor D1–D6, server OTA chunked MQTT, rantai laporan PDF otomatis `gnuplot` + LaTeX).
+- **Live Web Dashboard**: https://iotrust.duckdns.org
+- **Tenant / Device ID**: `g01` / `g01-b01`
+- **Active Firmware**: `v1.0.4` (Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
 
 ---
 
-## 2. Perintah Tunggal (Build, Flash, Laporan Otomatis & Kompilasi Laporan)
+## Daftar Isi
+1. [Gambaran Umum Sistem](#1-gambaran-umum-sistem)
+2. [Arsitektur Sistem & Diagram Blok](#2-arsitektur-sistem--diagram-blok)
+3. [Cara Kerja & Alur Sistem (System Flow)](#3-cara-kerja--alur-sistem-system-flow)
+   - [3.1 Alur Pelatihan ML Offline & Ekspor Kuantisasi `int8`](#31-alur-pelatihan-ml-offline--ekspor-kuantisasi-int8)
+   - [3.2 Alur Booting ESP32-S3, Wi-Fi Captive Portal & Indikator LED](#32-alur-booting-esp32-s3-wi-fi-captive-portal--indikator-led)
+   - [3.3 Alur Telemetri MQTT, Validasi Skema 5 Lapis, Deduplikasi & DLQ](#33-alur-telemetri-mqtt-validasi-skema-5-lapis-deduplikasi--dlq)
+   - [3.4 Alur Pembaruan Firmware Over-The-Air (Chunked MQTT OTA Dual-Slot)](#34-alur-pembaruan-firmware-over-the-air-chunked-mqtt-ota-dual-slot)
+   - [3.5 Alur Dashboard 6-Gas, History Log & Export PDF Otomatis](#35-alur-dashboard-6-gas-history-log--export-pdf-otomatis)
+4. [Panduan Lengkap Cara Menggunakan](#4-panduan-lengkap-cara-menggunakan)
+5. [Struktur Direktori Repositori](#5-struktur-direktori-repositori)
+6. [Identitas, Lingkungan, Peta Bukti & Catatan Keamanan](#6-identitas-lingkungan-peta-bukti--catatan-keamanan)
 
-### Rantai Pembangkit Laporan PDF Otomatis 5C (1 Perintah di Azure VM)
-```bash
-cd ~/laporan_otomatis && set -a && source /etc/tinyml-backend.env && set +a && ./jalankan.sh 2026-12-01 2026-12-31
+---
+
+## 1. Gambaran Umum Sistem
+
+Sensor gas semikonduktor oksida logam (*MOX gas sensor array*) mengalami fenomena **hanyutan sensor (*sensor drift*)** seiring bertambahnya usia pemakaian, sehingga pembacaan fitur bergeser dari waktu ke waktu. Proyek ini membangun sistem IoT ujung-ke-ujung (*edge-to-cloud*) yang mampu:
+
+1. **Mengklasifikasikan 6 jenis gas secara langsung di mikrokontroler (*on-device TinyML*)**:
+   - `#0` **Ethanol** ($\text{C}_2\text{H}_5\text{OH}$)
+   - `#1` **Ethylene** ($\text{C}_2\text{H}_4$)
+   - `#2` **Ammonia** ($\text{NH}_3$)
+   - `#3` **Acetaldehyde** ($\text{CH}_3\text{CHO}$)
+   - `#4` **Acetone** ($\text{C}_3\text{H}_6\text{O}$)
+   - `#5` **Toluene** ($\text{C}_7\text{H}_8$)
+2. **Berjalan ultra-cepat & hemat memori di ESP32-S3 dengan Embedded Rust**:
+   - Bobot model hanya **`768 byte`** (`int8` simetris) dengan latensi inferensi perangkat keras rata-rata **`~175–315 µs` (`0.31 ms`)** per sampel 128 fitur.
+3. **Menjamin keandalan data di Cloud (Azure VM)**:
+   - Setiap pesan MQTT divalidasi terhadap skema JSON v1.0; pesan rusak/ilegal dikarantina ke **Dead Letter Queue (`dead_letters`)**, sedangkan pesan duplikat akibat *QoS 1 retry* disaring otomatis oleh constraint unik PostgreSQL.
+4. **Mendukung pembaruan firmware jarak jauh (Chunked MQTT OTA) yang aman**:
+   - Menggunakan partisi ganda (`ota_0` / Slot A dan `ota_1` / Slot B) dengan verifikasi SHA-256 per potongan (`2 KB`), uji mandiri (*self-test*) pasca-boot, dan *auto-rollback* jika firmware baru gagal.
+5. **Menyediakan pemantauan visual lengkap & pelaporan PDF otomatis**:
+   - Dashboard web *glassmorphism* menampilkan kartu probabilitas ke-6 gas secara *real-time*, grafik multi-gas interaktif, tabel histori database (`telemetry_inference`), panel upload OTA, serta tombol **Generate PDF** berbasis `gnuplot` + `pdflatex`.
+
+---
+
+## 2. Arsitektur Sistem & Diagram Blok
+
+Sistem dibagi menjadi **3 lapisan terpisah** dengan kontrak antarmuka yang tegas: **Offline ML Pipeline**, **Edge Node (Kelas 5A)**, dan **Cloud Platform (Kelas 5C)**.
+
+```mermaid
+flowchart TB
+    subgraph L1["1. OFFLINE ML PIPELINE (Python · Lokal)"]
+        D2["UCI Dataset D2\n13,910 baris · 128 fitur · 6 gas\n10 Batch (36 bulan)"]
+        CV["Praproses & Pelatihan\nExpanding-Window Forward CV\n(B1-B7 Train · B8-B10 Holdout)"]
+        EXP["Kuantisasi Simetris Int8\nekspor_bobot_d2.py (768 B)\nbuat_vektor_acuan_d2.py (100 vektor)"]
+        D2 --> CV --> EXP
+    end
+
+    subgraph L2["2. EDGE NODE — ESP32-S3 (Embedded Rust · std + ESP-IDF)"]
+        MOD["model.rs & inferensi.rs\nSoftmax Classifier Int8\nLatensi ~0.31 ms (310 us)"]
+        ACQ["akuisisi.rs & vektor_acuan.rs\nSelf-Test 100 Vektor Acuan\nMode Replay / Live"]
+        WIFI["jaringan.rs & wifi_config.rs\nWi-Fi NVS + SoftAP Captive Portal\nSNTP UTC Sync"]
+        LED["indikator.rs\nRGB WS2812B (GPIO48 RMT v5)\n+ Blue LED (GPIO2)"]
+        OTAC["ota.rs\n10-State OTA Client FSM\nDual-Slot Flash (ota_0 / ota_1)"]
+        ACQ --> MOD
+        WIFI <--> LED
+        OTAC --> LED
+    end
+
+    subgraph L3["3. CLOUD PLATFORM — AZURE VM (iotrust.duckdns.org)"]
+        MOSQ["Eclipse Mosquitto (:1883)\nPer-Account Auth + Topic ACL\n+ Last Will & Testament (LWT)"]
+        AXUM["tinyml-backend (Rust Axum + Tokio)\n5-Stage Schema Validator\nOTA Chunk Dispatcher + REST API (:8080)"]
+        PG[("PostgreSQL Database\ntelemetry_inference · device_states\ndead_letters · ingestion_counters\nota_campaigns · events_alarm")]
+        NGINX["Nginx Reverse Proxy + TLS\nWeb Dashboard (Light Glassmorphism)\n6-Gas Cards · Chart · History Log · OTA UI"]
+        PDF["Automated PDF Engine\nagregasi.py -> statistik.py\n-> gnuplot -> bangkit_nilai.py -> pdflatex"]
+
+        MOSQ <-->|"MQTT QoS 1"| AXUM
+        AXUM <-->|"SQLx Async"| PG
+        NGINX <-->|"HTTP /api/v1/*"| AXUM
+        AXUM -->|"jalankan.sh"| PDF
+        PG -->|"psycopg2"| PDF
+    end
+
+    EXP ==>|"Generate Rust Source"| MOD
+    EXP ==>|"100 Golden Vectors"| ACQ
+    MOD & WIFI & OTAC <-->|"MQTT v1.0\niot5/g01/g01-b01/#"| MOSQ
 ```
-*(Juga tersedia langsung dari tombol **Generate PDF** pada dasbor `https://iotrust.duckdns.org/` via `GET /api/v1/report/pdf`).*
 
-### Kompilasi Laporan Akhir Mahasiswa (`dok/laporan.tex` → `dok/laporan.pdf`)
-```bash
-cd dok && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && bibtex laporan && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex
+### Rincian Komponen Per Lapisan
+
+| Lapisan | Modul / Layanan | Peran Utama |
+|---|---|---|
+| **Offline ML** | `py/muat_d2.py`, `py/praproses_d2.py`, `py/latih_d2.py` | Memuat 10 batch Dataset D2, membekukan manifes uji `B8–B10` sebelum tuning, menstandarkan 128 fitur hanya dari statistik data latih (`B1–B7`), dan melatih pengklasifikasi linier multikelas terkalibrasi. |
+| **Offline ML** | `tools/ekspor_bobot_d2.py`, `tools/buat_vektor_acuan_d2.py` | Mengkuantisasi bobot `float32` ke `int8` (`768 B`) menjadi kode Rust `src/model.rs` serta mengekspor 100 vektor uji emas ke `src/vektor_acuan.rs`. |
+| **Edge ESP32-S3** | `src/inferensi.rs` & `src/model.rs` | Mesin inferensi murni tanpa ketergantungan jaringan/HAL: *standard scaling*, perkalian matriks `int8` terdekuantisasi, *numerically-stable softmax* 6 kelas, dan uji paritas terhadap Python. |
+| **Edge ESP32-S3** | `src/indikator.rs` | Driver RMT v5 untuk LED RGB internal WS2812B (`GPIO48`) dan GPIO Output untuk LED biru internal (`GPIO2`) sebagai indikator visual status Wi-Fi, MQTT, dan OTA. |
+| **Edge ESP32-S3** | `src/jaringan.rs` & `src/wifi_config.rs` | Manajemen koneksi Wi-Fi dari NVS; otomatis membuka jaringan SoftAP **`ESP32-Setup`** (Captive Portal HTTP + DNS) bila kredensial Wi-Fi belum ada atau gagal tersambung 3×. |
+| **Edge ESP32-S3** | `src/ota.rs` | Mesin keadaan hingga (FSM) 10-status untuk menerima firmware per potongan via MQTT, menulis ke partisi OTA pasif, memverifikasi SHA-256, menjalankan *self-test* pasca-reboot, dan *rollback* otomatis bila gagal. |
+| **Cloud Broker** | Eclipse Mosquitto | Broker MQTT dengan autentikasi wajib dan ACL ketat (`/etc/mosquitto/acl`): perangkat `g01-b01` hanya diizinkan publish ke `telemetry/*`, `state/*`, `ota/status`, `ota/ack` dan dilarang publish ke `ota/offer` atau `ota/chunk`. |
+| **Cloud Backend** | `platform/ingestion/main.rs` | Layanan tunggal Rust (`axum` + `rumqttc` + `sqlx`) yang memvalidasi setiap pesan MQTT, menyimpan ke PostgreSQL, mengirim potongan firmware OTA berdasarkan `ota/ack`, dan melayani REST API `/api/v1/*`. |
+| **Cloud Web & PDF** | `platform/dasbor/*` & `laporan_otomatis/*` | Antarmuka web real-time (6-Gas Channels, grafik tren, tabel histori database, manajemen OTA) dan pipeline `gnuplot` + `pdflatex` untuk menghasilkan laporan PDF berbahasa Inggris secara instan. |
+
+---
+
+## 3. Cara Kerja & Alur Sistem (System Flow)
+
+### 3.1 Alur Pelatihan ML Offline & Ekspor Kuantisasi `int8`
+
+Untuk mencegah kebocoran masa depan (*temporal data leakage*) pada sensor yang mengalami drift selama 36 bulan:
+1. **Pembekuan Manifes Uji**: Batch `B1–B7` ditetapkan sebagai data pengembangan/pelatihan (`9.170` baris) dan Batch `B8–B10` dibekukan sebagai *holdout test* masa depan (`4.740` baris) di `hasil/manifes_uji_D2.json` sebelum proses pencarian hiperparameter.
+2. **Expanding-Window Forward Validation**: Validasi silang dilakukan maju searah waktu (`B1..Bk` → validasi pada `B(k+1)`), bukan acak (*random k-fold*).
+3. **Kuantisasi Simetris `int8`**: Bobot $W \in \mathbb{R}^{6 \times 128}$ dikuantisasi ke bilangan bulat 8-bit `[-127, 127]` (`6 × 128 = 768 byte`, jauh di bawah batas anggaran flash `16 KB`).
+4. **Verifikasi Paritas**: 100 sampel uji diekspor ke firmware. Saat ESP32-S3 menyala, hasil probabilitas di perangkat keras dibandingkan langsung dengan hasil Python (`selisih_maks = 0.010339 < 0.05`).
+
+---
+
+### 3.2 Alur Booting ESP32-S3, Wi-Fi Captive Portal & Indikator LED
+
+```mermaid
+flowchart LR
+    BOOT(["Power On / Reboot"]) --> PARITY["1. Self-Test 100 Vektor Acuan\n& Benchmark 1.000x (~175 us)"]
+    PARITY --> LED_INIT["2. Inisialisasi LED\nRGB Merah Berkedip (Belum Wi-Fi)"]
+    LED_INIT --> NVS{"3. Wi-Fi Tersimpan\ndi NVS & Konek?"}
+    NVS -- "Gagal 3x / Kosong" --> PORTAL["SoftAP 'ESP32-Setup'\nRGB Oranye Berkedip\nInput SSID/Pass via Browser -> Reboot"]
+    NVS -- "Terhubung" --> SNTP["4. Sinkronisasi SNTP UTC\n& Konek MQTT + Set LWT"]
+    SNTP --> OTACHECK{"5. Boot Baru\ndari OTA?"}
+    OTACHECK -- "Ya (pending_verify)" --> SELFTEST["Uji Mandiri 3 Syarat\nLulus -> CONFIRMED\nRGB Toska-Hijau 4x"]
+    OTACHECK -- "Tidak (Boot Normal)" --> LOOP["6. Loop Utama (2 detik)\nRGB Hijau Stabil + Biru Nyala\nInferensi -> Publish MQTT"]
+    SELFTEST --> LOOP
 ```
 
-### Build & Flash Firmware ESP32-S3 (Windows PowerShell)
+#### Tabel Indikator Visual Perangkat (`src/indikator.rs`)
+
+Firmware mengendalikan **dua LED internal ESP32-S3** secara bersamaan — **LED RGB WS2812B (`GPIO48` via RMT v5)** dan **LED Biru (`GPIO2`)**:
+
+| Status Perangkat | LED RGB Internal (`GPIO48`) | LED Biru Internal (`GPIO2`) |
+|---|---|---|
+| **Belum Konek Wi-Fi** (mencoba menyambung 1..3×) | **Merah berkedip** | Mati |
+| **Mode Captive Portal (`ESP32-Setup`)** | **Oranye berkedip** | Mati |
+| **Sudah Konek Wi-Fi & MQTT (Normal)** | **Hijau stabil** *(denyut hijau terang saat kirim telemetri)* | **Nyala stabil** *(kedip singkat saat kirim telemetri)* |
+| **Wi-Fi Aktif, MQTT Terputus (Reconnecting)** | **Kuning stabil** | Berkedip pelan |
+| **Menerima Program OTA (`OFFERED` / `DOWNLOADING`)** | **Biru/Cyan berkedip cepat** tiap potongan `ota/chunk` | **Berkedip cepat** tiap potongan `ota/chunk` |
+| **OTA Terverifikasi & Siap Reboot (`READY_TO_BOOT`)** | **Ungu/Magenta berkedip 3× lalu solid** sebelum restart | Berkedip 3× lalu nyala solid |
+| **Selesai Merubah dari OTA (`CONFIRMED` pasca-boot)** | **Hijau-toska cerah berkedip 4× lalu solid 1 detik**, lanjut Hijau stabil | **Nyala solid**, lanjut normal |
+| **OTA Gagal / Ditolak / Timeout (`FAILED`)** | **Merah berkedip cepat 4×**, kembali ke status normal | Mati saat kedip merah |
+
+---
+
+### 3.3 Alur Telemetri MQTT, Validasi Skema 5 Lapis, Deduplikasi & DLQ
+
+Seluruh komunikasi mengikuti ruang nama topik **`iot5/{tenant}/{device_id}/...`** (`iot5/g01/g01-b01/...`) dengan **QoS 1 (`AtLeastOnce`)**:
+
+- `telemetry/inference` *(interval 2 detik, batas $\le 1$ pesan/detik)*: hasil prediksi gas (`label`, `label_idx`), vektor probabilitas 6 kelas (`skor[0..5]`), latensi perangkat keras (`latensi_inferensi_us`), versi firmware, dan sumber sampel.
+- `telemetry/health` *(interval 60 detik)*: sisa heap RAM (`heap_bebas_byte`), RSSI Wi-Fi, jumlah reconnect, jumlah gagal publish, alasan reset terakhir, dan slot partisi aktif (`A`/`B`).
+- `state/online` *(retained = `true`)*: melaporkan `online (boot)`, `offline (shutdown)`, atau diterbitkan otomatis oleh broker melalui **Last Will & Testament (`offline / will`)** apabila ESP32-S3 putus daya mendadak.
+
+```mermaid
+flowchart LR
+    MSG["Pesan MQTT Masuk\niot5/g01/g01-b01/..."] --> V1{"V1: Ukuran\n<= 4096 B?"}
+    V1 -- Tidak --> DLQ1[("dead_letters\nterlalu_besar")]
+    V1 -- Ya --> V2{"V2: JSON\nValid?"}
+    V2 -- Tidak --> DLQ2[("dead_letters\njson_tidak_sah")]
+    V2 -- Ya --> V3{"V3: schema_version\n== '1.0'?"}
+    V3 -- Tidak --> DLQ3[("dead_letters\nversi_tidak_dikenal")]
+    V3 -- Ya --> V4{"V4: Field Wajib\nLengkap?"}
+    V4 -- Tidak --> DLQ4[("dead_letters\nmedan_hilang:*")]
+    V4 -- Ya --> V5{"V5: Tipe Cocok &\ndevice_id Sesuai Topik?"}
+    V5 -- Tidak --> DLQ5[("dead_letters\nid_tidak_cocok / tipe_salah")]
+    V5 -- Ya --> DEDUP{"INSERT PostgreSQL\nUNIQUE(device_id, msg_id)"}
+    DEDUP -- "Conflict (Duplikat QoS 1)" --> CNT_DUP["ingestion_counters\nduplikat + 1"]
+    DEDUP -- "Sukses" --> SAVE[("telemetry_inference\ndevice_states · events_alarm\nditerima + 1")]
+```
+
+---
+
+### 3.4 Alur Pembaruan Firmware Over-The-Air (Chunked MQTT OTA Dual-Slot)
+
+Flash 16 MB ESP32-S3 dipartisi menjadi `factory` (4 MB), `ota_0` / **Slot A** (4 MB), dan `ota_1` / **Slot B** (4 MB) sesuai `partitions.csv`. Pembaruan dilakukan **murni melalui MQTT per potongan 2 KB** tanpa menghentikan koneksi broker:
+
+```mermaid
+sequenceDiagram
+    actor User as Operator (Dashboard)
+    participant API as Backend Axum (/api/ota/upload)
+    participant Broker as Mosquitto Broker
+    participant ESP as ESP32-S3 (Slot A Aktif)
+
+    User->>API: Upload firmware_v1.0.4.bin + versi "1.0.4"
+    API->>API: Hitung SHA-256 penuh & pecah jadi N chunk @ 2048 B
+    API->>Broker: Publish ota/offer (size, sha256, version_code=10004)
+    Broker->>ESP: Terima ota/offer
+    ESP->>ESP: Cek anti-downgrade (10004 > versi aktif) & esp_ota_begin(Slot B)
+    ESP->>Broker: Publish ota/status (OFFERED -> DOWNLOADING)
+
+    loop Untuk seq = 0 .. N-1
+        API->>Broker: Publish ota/chunk (seq, base64 data, chunk_sha256)
+        Broker->>ESP: Terima ota/chunk (RGB Cyan & LED Biru kedip cepat)
+        ESP->>ESP: Verifikasi SHA-256 chunk & tulis ke Flash Slot B
+        ESP->>Broker: Publish ota/ack (seq, diterima=true, chunk_hash_cocok=true)
+    end
+
+    ESP->>ESP: Verifikasi SHA-256 firmware utuh di Slot B
+    ESP->>Broker: Publish ota/status (VERIFYING -> READY_TO_BOOT -> REBOOTING)
+    Note over ESP: RGB Ungu kedip 3x -> esp_restart() -> Boot dari Slot B
+    ESP->>ESP: Jalankan Self-Test (100 vektor acuan + akuisisi + koneksi MQTT)
+    alt Self-Test Lulus
+        ESP->>ESP: esp_ota_mark_app_valid_cancel_rollback()
+        ESP->>Broker: Publish ota/status (CONFIRMED) + state/online (Slot B, v1.0.4)
+        Note over ESP: RGB Toska-Hijau 4x -> Hijau Stabil
+    else Self-Test Gagal / Crash
+        ESP->>ESP: esp_ota_mark_app_invalid_rollback_and_reboot() -> Kembali ke Slot A
+    end
+```
+
+---
+
+### 3.5 Alur Dashboard 6-Gas, History Log & Export PDF Otomatis
+
+1. **Web Dashboard (`platform/dasbor/`)**:
+   - Melakukan *polling* paralel setiap 5 detik ke `/api/v1/ingestion/stats`, `/api/v1/devices`, `/api/v1/telemetry`, `/api/v1/ota/campaigns`, `/api/v1/alarms`, dan `/api/v1/dead-letters`.
+   - **Panel `Gas Channels (6)`**: Merender 6 kartu gas individual (`Ethanol`, `Ethylene`, `Ammonia`, `Acetaldehyde`, `Acetone`, `Toluene`) lengkap dengan *live probability bar*, status `DETECTED` / `Standby`, persentase deteksi, rata-rata *confidence*, dan klik-untuk-filter.
+   - **Grafik Dual-Mode (`Overall` vs `Per-Gas (6)`)**: Beralih antara grafik skor puncak + latensi atau kurva probabilitas ke-6 jenis gas secara simultan.
+   - **Tabel `Database Telemetry History Log`**: Menampilkan hingga 200 rekaman terbaru langsung dari PostgreSQL dengan pencarian instan dan filter per jenis gas.
+2. **Automated PDF Export (`GET /api/v1/report/pdf` → `laporan_otomatis/jalankan.sh`)**:
+   - `tools/agregasi.py` menarik data murni non-sintetis dari PostgreSQL ke berkas `.dat`.
+   - `tools/statistik.py` menghitung persentil latensi (`min`, `median`, `P95`, `max`), proporsi 6 gas, metrik DLQ, dan kampanye OTA ke `hasil/stat.json` beserta sidik jari SHA-256.
+   - `gnuplot` merender grafik vektor `.pdf` berbahasa Inggris (`gas_distribution.pdf`, `latensi_cdf.pdf`, `ota_timeline.pdf`).
+   - `tools/bangkit_nilai.py` menyanitasi seluruh teks database terhadap injeksi karakter khusus LaTeX (`T-SEC-01`/`02`) ke `nilai.tex`, lalu `pdflatex -no-shell-escape` mengompilasi PDF 4 halaman dan mengirimkannya langsung ke browser pengguna.
+
+---
+
+## 4. Panduan Lengkap Cara Menggunakan
+
+### A. Prasyarat Lokal (Untuk Build Firmware / Pelatihan ML)
+- **Rust Toolchain untuk ESP32-S3 (`espup`)**: menjalankan `. $HOME\export-esp.ps1` di Windows PowerShell, dilengkapi `espflash` dan `ldproxy`.
+- **Python 3.10+** dengan virtual environment `.venv` (`numpy`, `scikit-learn`, `scipy`, `pyyaml`, `paho-mqtt`, `jsonschema`).
+
+### B. Konfigurasi Kredensial Firmware (`.env`)
+Jangan pernah menulis kata sandi di dalam kode sumber. Salin berkas templat `.env.contoh` menjadi `.env`:
 ```powershell
-# 1. Salin .env.contoh menjadi .env lalu isi kredensial perangkat (jangan pernah di-commit!)
+Copy-Item .env.contoh .env
+```
+Isi `.env` dengan kredensial broker perangkat Anda:
+```ini
+MQTT_URL=mqtt://iotrust.duckdns.org:1883
+MQTT_USER=g01-b01
+MQTT_PASS=<kata_sandi_mqtt_perangkat>
+TENANT_ID=g01
+DEVICE_ID=g01-b01
+```
+*(Skrip `build.rs` akan menyuntikkan variabel tersebut pada waktu kompilasi; berkas `.env` diabaikan oleh `.gitignore`).*
+
+### C. Build & Flash Pertama Kali ke ESP32-S3 via USB
+Hubungkan papan ESP32-S3 ke port USB komputer, lalu jalankan di PowerShell:
+```powershell
 . $HOME\export-esp.ps1
 cargo build --release
-espflash flash --partition-table partitions.csv --monitor target/xtensa-esp32s3-espidf/release/iot
+espflash flash --partition-table partitions.csv --monitor target\xtensa-esp32s3-espidf\release\iot
 ```
+**Menghubungkan ESP32-S3 ke Wi-Fi pertama kali**:
+1. Saat belum ada Wi-Fi tersimpan di NVS, **LED RGB berkedip Oranye** dan ESP32-S3 memancarkan hotspot Wi-Fi bernama **`ESP32-Setup`**.
+2. Sambungkan HP/laptop ke Wi-Fi **`ESP32-Setup`**, buka `http://192.168.4.1`, masukkan **SSID** dan **Password** Wi-Fi Anda, lalu klik **Simpan**.
+3. ESP32-S3 akan otomatis restart, menyambung ke Wi-Fi (**LED RGB Hijau stabil + LED Biru menyala**), dan mulai mengirim telemetri inferensi setiap 2 detik.
 
-### Pelatihan & Ekspor Bobot Python D2 (5A)
+### D. Cara Menggunakan Web Dashboard (`https://iotrust.duckdns.org`)
+1. Buka **https://iotrust.duckdns.org** di browser.
+2. **Filter Rentang Waktu**: Pilih `1 Hour`, `6 Hours`, `24 Hours`, `7 Days`, atau `30 Days` di pojok kanan atas. Centang `Synthetic` hanya jika ingin menyertakan data uji sintetis.
+3. **Inspeksi Per Jenis Gas (`Gas Channels`)**:
+   - Lihat probabilitas *real-time* ke-6 gas pada 6 kartu gas.
+   - **Klik salah satu kartu gas** (mis. *Ammonia* atau *Acetone*) untuk memfokuskan grafik tren dan menyaring tabel *Database Telemetry History Log* khusus ke gas tersebut. Klik **`All Gases`** untuk menampilkan seluruh gas kembali.
+   - Gunakan tombol **`Overall` | `Per-Gas (6)`** pada grafik untuk membandingkan kurva probabilitas ke-6 gas sekaligus.
+4. **Inspeksi Log Database (`Database Telemetry History Log`)**:
+   - Pilih jumlah baris (`25` hingga `200 Rows`) atau ketik kata kunci (versi firmware, nama gas, batch sampel, waktu) di kotak pencarian. Arahkan kursor (*hover*) ke baris tabel untuk melihat rincian persentase ke-6 gas pada sampel tersebut.
+5. **Unduh Laporan PDF Resmi**:
+   - Klik tombol **`Generate PDF`** di bagian atas dashboard. Server akan menjalankan pipeline `gnuplot` + `pdflatex` di Azure VM dan mengunduh berkas `iot5_report_YYYY-MM-DD.pdf` berbahasa Inggris secara otomatis.
+
+### E. Cara Melakukan Update Firmware via OTA dari Dashboard
+1. Naikkan konstanta `FW_VERSION` dan `FW_VERSION_CODE` di [src/main.rs](src/main.rs) (misal dari `"1.0.4"` / `10004` menjadi `"1.0.5"` / `10005` — *version code* harus lebih besar dari versi yang sedang berjalan agar lolos proteksi anti-downgrade).
+2. Bangun dan ekspor *application image* `.bin` menggunakan `espflash save-image`:
+   ```powershell
+   . $HOME\export-esp.ps1
+   cargo build --release
+   espflash save-image --chip esp32s3 target\xtensa-esp32s3-espidf\release\iot firmware_v1.0.5.bin
+   ```
+3. Pada kartu **OTA Model / Firmware** di dashboard:
+   - Ketik versi `1.0.5`
+   - Klik **Choose Firmware (.bin)** dan pilih `firmware_v1.0.5.bin`
+   - Klik **Send OTA Update**
+4. Amati **LED RGB berkedip Biru/Cyan cepat + LED Biru berkedip cepat** selama potongan dikirim, diikuti **LED RGB Ungu 3×** saat siap reboot, lalu **LED RGB Hijau-Toska 4×** saat firmware baru terkonfirmasi (`CONFIRMED`) di tabel **D4 — OTA Campaign Progress**.
+
+### F. Menjalankan Pipeline Pelatihan ML & Laporan via CLI
 ```powershell
+# 1. Pelatihan ulang & ekspor bobot kuantisasi Dataset D2 (Lokal Windows)
 .\.venv\Scripts\python.exe py\muat_d2.py
 .\.venv\Scripts\python.exe py\praproses_d2.py --test
 .\.venv\Scripts\python.exe py\latih_d2.py
 .\.venv\Scripts\python.exe tools\ekspor_bobot_d2.py
 .\.venv\Scripts\python.exe tools\buat_vektor_acuan_d2.py
 ```
+```bash
+# 2. Pembangkitan laporan PDF otomatis via terminal di Azure VM
+cd ~/laporan_otomatis && set -a && source /etc/tinyml-backend.env && set +a && ./jalankan.sh 2026-12-01 2026-12-31
+
+# 3. Kompilasi dokumen laporan akademik utama (dok/laporan.tex -> dok/laporan.pdf)
+cd dok && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && bibtex laporan && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex
+```
 
 ---
 
-## 3. Daftar Versi Perangkat Lunak & Lingkungan
+## 5. Struktur Direktori Repositori
+
+```text
+iot/
+├── src/                        # Firmware Embedded Rust ESP32-S3 (Kelas 5A)
+│   ├── main.rs                 # Entrypoint, self-test, benchmark, loop telemetri & koordinasi OTA
+│   ├── inferensi.rs            # Mesin inferensi TinyML int8 6-kelas (independen dari HAL/jaringan)
+│   ├── model.rs                # Bobot kuantisasi int8 (768 B) & parameter scaling D2 (auto-generated)
+│   ├── vektor_acuan.rs         # 100 vektor uji emas untuk verifikasi paritas di papan fisik
+│   ├── akuisisi.rs             # Abstraksi pembacaan sampel (Mode Replay & kerangka Mode Live)
+│   ├── indikator.rs            # Driver LED RGB WS2812B (GPIO48 RMT v5) + LED Biru (GPIO2)
+│   ├── jaringan.rs             # Koneksi Wi-Fi NVS, sinkronisasi SNTP UTC, & klien MQTT + LWT
+│   ├── wifi_config.rs          # SoftAP Captive Portal ('ESP32-Setup') HTTP + DNS Server
+│   ├── ota.rs                  # FSM 10-keadaan OTA klien, verifikasi SHA-256 & dual-slot rollback
+│   ├── telemetri.rs            # Penyusun payload JSON Kontrak MQTT v1.0 & pembatas laju
+│   └── diagnostik.rs           # Pembacaan heap, uptime mikrodetik, alasan reset, & slot aktif
+├── py/                         # Pipeline Machine Learning Python (Dataset UCI D2)
+│   ├── muat_d2.py              # Unduh, verifikasi checksum SHA-256, & pembekuan manifes D2
+│   ├── praproses_d2.py         # StandardScaler bebas-kebocoran & skema Expanding Forward CV
+│   └── latih_d2.py             # Pelatihan baseline, tuning model utama, evaluasi holdout & drift B1
+├── tools/                      # Alat bantu ekspor bobot & simulator pengujian kontrak
+│   ├── ekspor_bobot_d2.py      # Kuantisasi float32 -> int8 & generator src/model.rs
+│   ├── buat_vektor_acuan_d2.py # Generator 100 vektor acuan ke src/vektor_acuan.rs
+│   └── sim_ota_m6.py           # Penguji skenario kontrak OTA T-OTA-01..07
+├── platform/                   # Layanan Cloud Platform (Kelas 5C — Azure VM)
+│   ├── ingestion/main.rs       # Backend Rust Axum: MQTT validator, DLQ, dedup, OTA server, REST API
+│   ├── basisdata/skema.sql     # Skema tabel PostgreSQL & indeks deduplikasi
+│   ├── skema/muatan_v1.0.json  # Deklarasi JSON Schema resmi Kontrak MQTT & OTA v1.0
+│   └── dasbor/                 # Frontend Web Dashboard (index.html, style.css, app.js)
+├── laporan_otomatis/           # Mesin Export PDF Otomatis berbahasa Inggris (gnuplot + pdflatex)
+│   ├── jalankan.sh             # Skrip orkestrasi 1-perintah tanpa shell-escape
+│   ├── query/agregasi.sql      # Kueri SQL penyaringan data nyata non-sintetis
+│   ├── tools/                  # agregasi.py, statistik.py, bangkit_nilai.py (anti-injeksi LaTeX)
+│   ├── gnuplot/                # gas_distribution.gp, latensi_cdf.gp, ota_timeline.gp, dll.
+│   └── templat/laporan.tex     # Templat LaTeX laporan operasional otomatis
+├── dok/                        # Dokumen kontrak MQTT/OTA v1.0, catatan kalibrasi, & laporan akademik
+├── data/                       # Kartu data D2 & daftar checksum SHA-256
+├── hasil/                      # Artefak metrik evaluasi, log verifikasi papan fisik, & checksum
+├── partitions.csv              # Tabel partisi flash 16 MB ESP32-S3 (factory + ota_0 + ota_1)
+└── build.rs                    # Injeksi variabel lingkungan .env saat kompilasi firmware
+```
+
+---
+
+## 6. Identitas, Lingkungan, Peta Bukti & Catatan Keamanan
+
+### 6.1 Identitas Kelompok & Pembagian Kerja
+- **Mata Kuliah**: Teknologi IoT, Semester 5 — Departemen Teknik Instrumentasi, ITS
+- **Kelas & Tenant**: Kelas 5A (Edge) & Kelas 5C (Platform Cloud) — Tenant **`g01`**, Perangkat **`g01-b01`**
+- **Anggota & Pembagian Kerja**:
+  - **Abel Sukmadian** (`abelsukmadian15@gmail.com`): mengerjakan keseluruhan rantai 5A (unduhan & kartu data D2, pelatihan Expanding Forward CV anti-kebocoran, kuantisasi `int8` & ekspor otomatis ke `src/model.rs`, firmware modular Embedded Rust ESP32-S3 dengan indikator RGB/Biru & klien OTA 10-keadaan, uji papan fisik) serta 5C (Mosquitto ACL, layanan ingestion Rust Axum + PostgreSQL DLQ/deduplikasi, web dashboard 6-gas & history log, server OTA chunked MQTT, serta rantai export PDF otomatis `gnuplot` + LaTeX).
+
+### 6.2 Daftar Versi Perangkat Lunak & Lingkungan
 - **Python (5A lokal)**: Python `3.14` (`numpy 2.5.5`, `scikit-learn 1.10.0`, `scipy 1.18.1`, `pyyaml 6.0.5`, `paho-mqtt 2.2.0`, `jsonschema 4.26.0` — rincian lengkap di [hasil/lingkungan.txt](hasil/lingkungan.txt)).
-- **Embedded Rust (5A)**: Jalur B (`std` di atas ESP-IDF), `esp-idf-svc 0.52.1`, `serde 1.0`, `serde_json 1.0`, `embuild 0.33`, `espflash`, partisi custom 16MB ([partitions.csv](partitions.csv): `factory` 4MB + `ota_0` 4MB + `ota_1` 4MB).
-- **Platform Cloud (5C — Azure VM `iotrust.duckdns.org`)**:
-  - OS: Ubuntu Linux (`6.17.0-1022-azure`)
-  - Backend: Rust `axum 0.7`, `sqlx 0.7`, `rumqttc 0.24`, `tokio 1` ([platform/ingestion/main.rs](platform/ingestion/main.rs))
-  - Basis Data: PostgreSQL ([platform/basisdata/skema.sql](platform/basisdata/skema.sql))
-  - Broker MQTT: Eclipse Mosquitto (`:1883`, autentikasi per akun + ACL `/etc/mosquitto/acl`)
-  - Web Server & SSL: Nginx + Let's Encrypt (Certbot)
-  - Pembangkit Grafik & PDF: `gnuplot 6.0 patchlevel 0` & `pdfTeX 3.141592653 (TeX Live 2023/Debian)`
+- **Embedded Rust (5A)**: Jalur B (`std` di atas ESP-IDF v5), `esp-idf-svc 0.52.1`, `serde 1.0`, `serde_json 1.0`, `embuild 0.33`, `espflash`, partisi custom 16 MB ([partitions.csv](partitions.csv)).
+- **Platform Cloud (5C — Azure VM `iotrust.duckdns.org`)**: Ubuntu Linux (`6.17.0-1022-azure`), Rust `axum 0.7`, `sqlx 0.7`, `rumqttc 0.24`, `tokio 1`, PostgreSQL, Eclipse Mosquitto (`:1883` + ACL), Nginx + Let's Encrypt TLS, `gnuplot 6.0`, dan `pdfTeX 3.141592653 (TeX Live 2023)`.
 
----
+### 6.3 Peta Berkas Keluaran ke Bukti Verifikasi
 
-## 4. Peta Berkas Keluaran ke Angka & Gambar di Laporan
-
-| Elemen di `dok/laporan.pdf` | Berkas Sumber Data / Bukti |
-|-----------------------------|----------------------------|
+| Komponen Verifikasi | Berkas Sumber Data / Bukti |
+|---|---|
 | Kartu Data D2 (`13.910` baris, `128` fitur, `6` gas, `10` batch) | [data/kartu_data_D2.md](data/kartu_data_D2.md), [data/checksums_D2.sha256](data/checksums_D2.sha256) |
-| Pembekuan Manifes Uji (`B1–B7` latih, `B8–B10` uji) | [hasil/manifes_uji_D2.json](hasil/manifes_uji_D2.json) + `.sha256` (commit `24a58c6` sebelum tuning `71aca05`) |
-| Tabel Ringkasan Metrik D2 (Baseline vs Utama vs Holdout vs Drift B1) | [hasil/metrik_baseline_D2.json](hasil/metrik_baseline_D2.json), [hasil/metrik_utama_D2.json](hasil/metrik_utama_D2.json), [hasil/skor_per_lipatan_D2.csv](hasil/skor_per_lipatan_D2.csv), [hasil/matriks_kerancuan_D2.csv](hasil/matriks_kerancuan_D2.csv) |
-| Gambar 1 — Kinerja D2 terhadap Jarak Bulan (`gbr/skor_per_lipatan.pdf`) | [laporan_otomatis/dat/skor_per_lipatan_D2.dat](laporan_otomatis/dat/skor_per_lipatan_D2.dat) & [laporan_otomatis/gnuplot/skor_per_lipatan.gp](laporan_otomatis/gnuplot/skor_per_lipatan.gp) |
+| Pembekuan Manifes Uji (`B1–B7` latih, `B8–B10` uji) | [hasil/manifes_uji_D2.json](hasil/manifes_uji_D2.json) + `.sha256` |
+| Metrik Evaluasi D2 (Baseline, Utama, Holdout, Drift B1) | [hasil/metrik_baseline_D2.json](hasil/metrik_baseline_D2.json), [hasil/metrik_utama_D2.json](hasil/metrik_utama_D2.json), [hasil/skor_per_lipatan_D2.csv](hasil/skor_per_lipatan_D2.csv), [hasil/matriks_kerancuan_D2.csv](hasil/matriks_kerancuan_D2.csv) |
 | Bobot Kuantisasi `int8` (`768 byte` $\le 16.384$ byte) | [src/model.rs](src/model.rs), [hasil/model_rs.sha256](hasil/model_rs.sha256), [hasil/dampak_kuantisasi_D2.json](hasil/dampak_kuantisasi_D2.json) |
-| Uji 100 Vektor Acuan di Papan Fisik ESP32-S3 (`selisih_maks=0.010339`, `beda_label=1/100`) | [hasil/uji_acuan_papan.csv](hasil/uji_acuan_papan.csv), [hasil/vektor_acuan_D2.csv](hasil/vektor_acuan_D2.csv) |
-| Benchmark Latensi 1.000x di Papan Fisik (`med=175 µs`, `p95=220 µs`, `maks=233 µs`) | [hasil/waktu_inferensi.csv](hasil/waktu_inferensi.csv) |
-| Validasi Skema DLQ (`T-ING-01..05`) & Deduplikasi QoS 1 (`T-MQTT-04`) | [hasil/surat_mati_contoh.csv](hasil/surat_mati_contoh.csv), [hasil/penghitung_penerimaan.csv](hasil/penghitung_penerimaan.csv), [hasil/bukti_dedup.log](hasil/bukti_dedup.log) |
-| Skenario OTA (`T-OTA-01..07`) & Gambar 2 — Diagram Waktu OTA (`gbr/ota_timeline.pdf`) | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), [laporan_otomatis/dat/ota_timeline.dat](laporan_otomatis/dat/ota_timeline.dat), [laporan_otomatis/gnuplot/ota_timeline.gp](laporan_otomatis/gnuplot/ota_timeline.gp) |
-| OTA Fisik Sukses di ESP32-S3 (`1.0.1` → `1.0.2` → `1.0.3`, Slot `A` → `B`, `1407/1407` `CONFIRMED`) | Log PostgreSQL `ota_campaigns` & `ota_status_log` di Azure VM |
-| Laporan Otomatis 5C (`T-REP-01..03`) | [laporan_otomatis/hasil/laporan_20261218.pdf](laporan_otomatis/hasil/laporan_20261218.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) + `.sha256` |
+| Uji Paritas 100 Vektor Acuan di ESP32-S3 (`selisih_maks=0.010339`) | [hasil/uji_acuan_papan.csv](hasil/uji_acuan_papan.csv), [hasil/vektor_acuan_D2.csv](hasil/vektor_acuan_D2.csv) |
+| Benchmark Latensi 1.000× di ESP32-S3 (`med=175 µs`, `p95=220 µs`) | [hasil/waktu_inferensi.csv](hasil/waktu_inferensi.csv) |
+| Validasi Skema DLQ (`T-ING-01..05`) & Deduplikasi (`T-MQTT-04`) | [hasil/surat_mati_contoh.csv](hasil/surat_mati_contoh.csv), [hasil/penghitung_penerimaan.csv](hasil/penghitung_penerimaan.csv), [hasil/bukti_dedup.log](hasil/bukti_dedup.log) |
+| Skenario OTA (`T-OTA-01..07`) & OTA Fisik `1.0.1` → `1.0.4` (`CONFIRMED`) | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), tabel PostgreSQL `ota_campaigns` |
+| Laporan Operasional PDF Otomatis (Bahasa Inggris, 6-Gas & History Log) | [laporan_otomatis/hasil/laporan_20261220.pdf](laporan_otomatis/hasil/laporan_20261220.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) + `.sha256` |
 
----
+### 6.4 Status Terbuka & Pernyataan `[PERLU VERIFIKASI]`
+1. **Pembacaan larik sensor gas MOX & ADC fisik (`ModeOperasi::Live`, `T-LIV-01`) `[PERLU VERIFIKASI]`** — kerangka kode `ModeOperasi::Live` tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik 16 sensor gas MOX belum tersedia ([dok/catatan_kalibrasi.md](dok/catatan_kalibrasi.md)); saat ini perangkat keras ESP32-S3 beroperasi pada `ModeOperasi::Replay` (`synthetic = false`).
+2. **Uji gagal boot watchdog perangkat keras dengan biner sengaja-crash (`T-OTA-05`) `[PERLU VERIFIKASI]`** — telah diverifikasi pada level FSM dan basis data; injeksi biner `-failtest` pada flash fisik menyusul.
+3. **Pembandingan statistik lintas-perangkat `[PERLU VERIFIKASI]`** — saat ini terdapat 1 node fisik aktif (`g01-b01`); pembandingan antarperangkat membutuhkan $\ge 2$ node aktif.
 
-## 5. Daftar Butir yang Belum Selesai (Status Terbuka)
-1. **Mode `live` dengan larik sensor gas fisik (`T-LIV-01`)**: jalur `ModeOperasi::Live` sudah tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik sensor gas & ADC eksternal belum tersedia ([dok/catatan_kalibrasi.md](dok/catatan_kalibrasi.md)).
-2. **Sesi telemetri kontinu 30 menit (`I2`) & uji ketahanan cabut daya/broker (`I6`)**: telemetri nyata `synthetic=false` dan OTA fisik `1.0.3` (`I3`) sudah terbukti berjalan; perekaman berita acara 30 menit penuh & uji ketahanan akan dijalankan pada sesi integrasi akhir.
-3. **Uji gagal boot watchdog perangkat keras (`T-OTA-05`)**: telah diuji pada level simulasi FSM via broker/DB nyata; pengujian firmware `-failtest` pada flash fisik menyusul.
+### 6.5 Pernyataan Keamanan & Rotasi Kredensial
+- **Repositori bebas kredensial**: Kode sumber dan berkas konfigurasi yang di-commit tidak memuat kata sandi, token, maupun kunci privat ([hasil/bukti_scan_kredensial.log](hasil/bukti_scan_kredensial.log)). Kredensial disuntikkan saat kompilasi melalui `.env` lokal (diabaikan `.gitignore`, contoh di [.env.contoh](.env.contoh)).
+- **Riwayat penutupan insiden kredensial (`2026-12-16`)**: Akun MQTT lama `esp32_device` dari commit awal pra-refactor telah dicabut total dari broker Mosquitto dan digantikan oleh akun terpisah `g01-b01` (edge) serta `backend_5c` (cloud ingestor) dengan kata sandi acak baru dan pembatasan topik via `/etc/mosquitto/acl`.
 
----
-
-## 6. Daftar Pernyataan `[PERLU VERIFIKASI]`
-- **Pembacaan sensor gas fisik & hanyutan garis dasar (`T-LIV-01`) `[PERLU VERIFIKASI]`** — perangkat keras larik sensor gas & ADC fisik belum tersedia.
-- **Watchdog rollback gagal boot perangkat keras (`T-OTA-05`) `[PERLU VERIFIKASI]`** — belum menjalankan biner sengaja-crash pada flash fisik ESP32-S3.
-- **Pembandingan statistik antarperangkat (Tabel 12.1) `[PERLU VERIFIKASI]`** — baru terdapat 1 perangkat fisik terdaftar (`g01-b01`), sedangkan uji pembandingan membutuhkan $\ge 2$ perangkat.
-
----
-
-## 7. Pernyataan Keamanan & Catatan Rotasi Kredensial (Bagian 17.1)
-- **Arsip kode sumber dan konfigurasi aktif tidak memuat kata sandi, token, maupun kunci privat.** Seluruh kredensial firmware dibaca saat compile oleh [build.rs](build.rs) dari berkas lokal `.env` (tercantum di [.gitignore](.gitignore); templat kosong di [.env.contoh](.env.contoh)).
-- **Catatan insiden & rotasi kredensial (`2026-12-16`)**:
-  - Pada commit awal (`f77d5b2` dan sebelumnya), kredensial MQTT lama (`esp32_device`) sempat ter-hardcode di `src/main.rs` dan ikut masuk pada biner lama `firmware_v3.bin`–`firmware_v14.bin`.
-  - **Tindakan penutupan risiko**: akun lama `esp32_device` telah **dicabut total** dari Mosquitto (`Connection Refused: not authorised`), diganti dengan akun terpisah `g01-b01` (perangkat) dan `backend_5c` (platform) dengan kata sandi acak baru, serta diterapkan **ACL Mosquitto** (`/etc/mosquitto/acl`) yang melarang perangkat menerbitkan ke `ota/offer` maupun `ota/chunk`.
-
----
-
-## Atribusi Himpunan Data (CC BY 4.0)
+### 6.6 Atribusi Himpunan Data (CC BY 4.0)
 - **Gas Sensor Array Drift Dataset at Different Concentrations (D2)** — Donatur: A. Vergara (2013-10-22), UCI Machine Learning Repository, DOI: `10.24432/C5MK6M`, Lisensi **CC BY 4.0** (https://archive.ics.uci.edu/dataset/270/gas+sensor+array+drift+dataset).
-- Rujukan artikel: A. Vergara et al., *Sensors and Actuators B: Chemical*, vol. 166-167, pp. 320–329, 2012; I. Rodriguez-Lujan et al., *Chemometrics and Intelligent Laboratory Systems*, vol. 130, pp. 123–134, 2014.
+- Rujukan ilmiah: A. Vergara et al., *Sensors and Actuators B: Chemical*, vol. 166–167, pp. 320–329, 2012; I. Rodriguez-Lujan et al., *Chemometrics and Intelligent Laboratory Systems*, vol. 130, pp. 123–134, 2014.

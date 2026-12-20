@@ -1,0 +1,20 @@
+=== BUKTI VERIFIKASI LANJUTAN KELAS 5C (OTA/ACK FIX, ACL MOSQUITTO, KETAHANAN I6) ===
+Waktu UTC : 2026-12-20T16:02:44Z
+
+[1] VERIFIKASI PERBAIKAN VALIDASI ota/ack (platform/ingestion/main.rs)
+    Sebelum: diterima=16014, ditolak=4242, dlq=4242
+    Sesudah: diterima=16017, ditolak=4242, dlq=4242
+    Delta  : diterima=+3, ditolak=+0, dlq=+0
+    Status : LULUS (ota/ack diterima tanpa penolakan DLQ)
+
+[2] VERIFIKASI ACL MOSQUITTO (/etc/mosquitto/acl -- Pertanyaan C11)
+    Uji    : akun perangkat 'g01-b01' mencoba publish ke iot5/g01/g01-b01/ota/offer
+    Hasil  : subscriber backend_5c menerima 0 byte
+    Status : LULUS (publish perangkat ke ota/offer diblokir ACL Mosquitto)
+
+[3] VERIFIKASI KETAHANAN & PEMULIHAN BROKER (I6)
+    Aksi           : sudo systemctl restart mosquitto (durasi restart=0.67 s)
+    Mekanisme      : Event::Incoming(Packet::ConnAck) auto-resubscribe pada backend_5c_ingestor
+    Probe QoS 1    : g01-b01-i6-probe-1797782575 (synthetic=true, tidak mencemari statistik akhir)
+    Waktu pemulihan: 3.94 detik (kehilangan data pada probe QoS 1 = 0)
+    Status         : LULUS

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,7 +16,7 @@
     <!-- Chart.js -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Custom Styles (Tema Asli Dipertahankan) -->
+    <!-- Custom Styles (Original Glassmorphism Theme) -->
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -31,9 +31,11 @@
             </div>
             <ul class="nav-links">
                 <li class="active"><a href="#sec-overview"><i class="fa-solid fa-chart-line"></i> <span>Dashboard</span></a></li>
-                <li><a href="#sec-devices"><i class="fa-solid fa-microchip"></i> <span>Perangkat (D1–D2)</span></a></li>
-                <li><a href="#sec-ota"><i class="fa-solid fa-cloud-arrow-up"></i> <span>Kampanye OTA (D4)</span></a></li>
-                <li><a href="#sec-alarms"><i class="fa-solid fa-bell"></i> <span>Alarm &amp; DLQ (D5–D6)</span></a></li>
+                <li><a href="#sec-gases"><i class="fa-solid fa-flask"></i> <span>Gas Channels (6)</span></a></li>
+                <li><a href="#sec-devices"><i class="fa-solid fa-microchip"></i> <span>Devices (D1–D2)</span></a></li>
+                <li><a href="#sec-history"><i class="fa-solid fa-database"></i> <span>History Log</span></a></li>
+                <li><a href="#sec-ota"><i class="fa-solid fa-cloud-arrow-up"></i> <span>OTA Campaigns (D4)</span></a></li>
+                <li><a href="#sec-alarms"><i class="fa-solid fa-bell"></i> <span>Alarms &amp; DLQ (D5–D6)</span></a></li>
             </ul>
         </nav>
 
@@ -43,19 +45,20 @@
             <header class="header" id="sec-overview">
                 <div>
                     <h1>ESP32-S3 TinyML Gas Sensor</h1>
-                    <p class="subtitle">Real-time Inference Monitoring (Dataset D2 Drift · 6 Gas) &amp; OTA</p>
+                    <p class="subtitle">Real-time Inference Monitoring (Dataset D2 Drift · 6 Gases) &amp; OTA</p>
                 </div>
                 <div class="header-actions" data-html2canvas-ignore="true">
-                    <select id="filter-hours" class="filter-select" title="Rentang waktu (D3)">
-                        <option value="1">1 Jam</option>
-                        <option value="6">6 Jam</option>
-                        <option value="24" selected>24 Jam</option>
-                        <option value="168">7 Hari</option>
+                    <select id="filter-hours" class="filter-select" title="Time range (D3)">
+                        <option value="1">1 Hour</option>
+                        <option value="6">6 Hours</option>
+                        <option value="24" selected>24 Hours</option>
+                        <option value="168">7 Days</option>
+                        <option value="720">30 Days</option>
                     </select>
                     <label class="filter-check">
-                        <input type="checkbox" id="filter-synthetic"> Sintetis
+                        <input type="checkbox" id="filter-synthetic"> Synthetic
                     </label>
-                    <button class="btn btn-primary" id="btn-generate-pdf" title="Bangkitkan Laporan PDF Resmi (gnuplot + LaTeX)">
+                    <button class="btn btn-primary" id="btn-generate-pdf" title="Generate official PDF report (gnuplot + LaTeX)">
                         <i class="fa-solid fa-file-pdf"></i> Generate PDF
                     </button>
                     <button class="btn btn-primary" id="btn-refresh">
@@ -63,19 +66,19 @@
                     </button>
                     <div class="status-indicator">
                         <span class="dot pulse" id="status-dot"></span>
-                        <span id="connection-status">Memuat...</span>
+                        <span id="connection-status">Loading...</span>
                     </div>
                 </div>
             </header>
 
-            <!-- KPI Cards (Gaya Asli + Kesehatan Penerimaan D5) -->
+            <!-- KPI Cards -->
             <div class="cards-grid">
                 <div class="glass-card kpi-card">
                     <div class="kpi-icon temp-icon">
                         <i class="fa-solid fa-wind"></i>
                     </div>
                     <div class="kpi-details">
-                        <p class="kpi-title">Label Gas Terakhir</p>
+                        <p class="kpi-title">Latest Gas Label</p>
                         <h2 class="kpi-value" id="val-label">--</h2>
                     </div>
                 </div>
@@ -85,7 +88,7 @@
                         <i class="fa-solid fa-stopwatch"></i>
                     </div>
                     <div class="kpi-details">
-                        <p class="kpi-title">Latensi Inferensi</p>
+                        <p class="kpi-title">Inference Latency</p>
                         <h2 class="kpi-value" id="val-inference">-- ms</h2>
                     </div>
                 </div>
@@ -95,7 +98,7 @@
                         <i class="fa-solid fa-code-branch"></i>
                     </div>
                     <div class="kpi-details">
-                        <p class="kpi-title">Firmware Aktif (D2)</p>
+                        <p class="kpi-title">Active Firmware (D2)</p>
                         <h2 class="kpi-value" id="val-firmware">--</h2>
                     </div>
                 </div>
@@ -105,19 +108,39 @@
                         <i class="fa-solid fa-inbox"></i>
                     </div>
                     <div class="kpi-details">
-                        <p class="kpi-title">Diterima / Ditolak / Dup (D5)</p>
+                        <p class="kpi-title">Accepted / Rejected / Dup (D5)</p>
                         <h2 class="kpi-value" id="val-ingestion" style="font-size: 1.35rem;">0 / 0 / 0</h2>
                     </div>
                 </div>
             </div>
 
-            <!-- Chart & OTA Upload Section (Layout 2fr : 1fr Asli) -->
+            <!-- Per-Gas Breakdown Cards (6 Gas Classes of Dataset D2) -->
+            <div class="glass-card" id="sec-gases">
+                <div class="card-header card-header-row">
+                    <h3><i class="fa-solid fa-flask"></i> Gas Channels — Live 6-Gas Probability &amp; Detection Summary</h3>
+                    <div class="history-controls" data-html2canvas-ignore="true">
+                        <span class="text-muted" id="gas-filter-hint">Click any gas card to focus chart &amp; history</span>
+                        <button class="btn-chip active" id="btn-gas-all" type="button">All Gases</button>
+                    </div>
+                </div>
+                <div class="gas-cards-grid" id="gas-cards-grid">
+                    <!-- Populated dynamically by app.js for all 6 gases -->
+                </div>
+            </div>
+
+            <!-- Chart & OTA Upload Section (Original 2fr : 1fr Layout) -->
             <div class="main-grid">
                 <!-- D3: Chart Area -->
                 <div class="glass-card chart-card">
-                    <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-                        <h3><i class="fa-solid fa-chart-area"></i> D3 — Tren Skor &amp; Latensi Inferensi</h3>
-                        <span class="text-muted" id="chart-meta">--</span>
+                    <div class="card-header card-header-row">
+                        <h3><i class="fa-solid fa-chart-area"></i> <span id="chart-title">D3 — Inference Confidence &amp; Latency Trend</span></h3>
+                        <div class="history-controls" data-html2canvas-ignore="true">
+                            <div class="chart-mode-group">
+                                <button class="btn-chip active" id="btn-chart-overall" type="button">Overall</button>
+                                <button class="btn-chip" id="btn-chart-pergas" type="button">Per-Gas (6)</button>
+                            </div>
+                            <span class="text-muted" id="chart-meta">--</span>
+                        </div>
                     </div>
                     <div class="chart-container">
                         <canvas id="sensorChart"></canvas>
@@ -130,16 +153,16 @@
                         <h3><i class="fa-solid fa-cloud-arrow-up"></i> OTA Model / Firmware</h3>
                     </div>
                     <div class="ota-body">
-                        <p>Unggah file <code>.bin</code> firmware Rust ke server OTA untuk distribusi ke perangkat.</p>
-                        <input type="text" id="ota-version" class="filter-select" style="width:100%; margin-bottom:12px;" placeholder="Versi (mis. 1.0.1)">
+                        <p>Upload a Rust firmware <code>.bin</code> file to the OTA server for over-the-air deployment.</p>
+                        <input type="text" id="ota-version" class="filter-select" style="width:100%; margin-bottom:12px;" placeholder="Version (e.g. 1.0.4)">
                         <div class="file-upload-wrapper">
                             <input type="file" id="firmware-file" class="file-input" accept=".bin">
                             <label for="firmware-file" class="file-label" id="file-label-text">
-                                <i class="fa-solid fa-file-code"></i> Pilih Firmware (.bin)
+                                <i class="fa-solid fa-file-code"></i> Choose Firmware (.bin)
                             </label>
                         </div>
                         <button class="btn btn-success ota-btn" id="btn-upload-ota">
-                            <i class="fa-solid fa-rocket"></i> Kirim OTA Update
+                            <i class="fa-solid fa-rocket"></i> Send OTA Update
                         </button>
                         <div class="progress-container" id="ota-progress-wrap" style="display:none;">
                             <div class="progress-bar" id="ota-progress-bar"></div>
@@ -149,10 +172,10 @@
                 </div>
             </div>
 
-            <!-- D1 & D2: Daftar Perangkat (3 Keadaan + Versi FW dari Telemetri) -->
+            <!-- D1 & D2: Device Registry -->
             <div class="glass-card" id="sec-devices">
                 <div class="card-header">
-                    <h3><i class="fa-solid fa-microchip"></i> D1 &amp; D2 — Daftar Perangkat (3 Keadaan &amp; Versi Telemetri)</h3>
+                    <h3><i class="fa-solid fa-microchip"></i> D1 &amp; D2 — Device Registry (Status &amp; Telemetry Version)</h3>
                 </div>
                 <div class="table-wrap">
                     <table class="data-table">
@@ -160,25 +183,70 @@
                             <tr>
                                 <th>Device ID</th>
                                 <th>Tenant</th>
-                                <th>Keadaan (D1)</th>
-                                <th>Versi FW (D2)</th>
+                                <th>Status (D1)</th>
+                                <th>Firmware (D2)</th>
                                 <th>Slot</th>
                                 <th>Mode</th>
-                                <th>Terakhir Terlihat (UTC)</th>
+                                <th>Last Seen (UTC)</th>
                             </tr>
                         </thead>
                         <tbody id="tbl-devices">
-                            <tr><td colspan="7" class="text-muted">Memuat...</td></tr>
+                            <tr><td colspan="7" class="text-muted">Loading...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- D4 & D6: Kampanye OTA & Alarm -->
+            <!-- Database Telemetry History Log -->
+            <div class="glass-card" id="sec-history">
+                <div class="card-header card-header-row">
+                    <h3><i class="fa-solid fa-database"></i> Database Telemetry History Log</h3>
+                    <div class="history-controls" data-html2canvas-ignore="true">
+                        <select id="history-gas" class="filter-select" title="Filter by gas type">
+                            <option value="">All Gases (6)</option>
+                            <option value="etanol">Ethanol (C₂H₅OH)</option>
+                            <option value="etilena">Ethylene (C₂H₄)</option>
+                            <option value="amonia">Ammonia (NH₃)</option>
+                            <option value="asetaldehida">Acetaldehyde (CH₃CHO)</option>
+                            <option value="aseton">Acetone (C₃H₆O)</option>
+                            <option value="toluena">Toluene (C₇H₈)</option>
+                        </select>
+                        <input type="text" id="history-search" class="filter-select" placeholder="Filter FW, source, time...">
+                        <select id="history-limit" class="filter-select" title="Rows to load from database">
+                            <option value="25">25 Rows</option>
+                            <option value="50" selected>50 Rows</option>
+                            <option value="100">100 Rows</option>
+                            <option value="200">200 Rows</option>
+                        </select>
+                        <span class="text-muted" id="history-meta">--</span>
+                    </div>
+                </div>
+                <div class="table-wrap history-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Timestamp (UTC)</th>
+                                <th>Device</th>
+                                <th>Gas Label</th>
+                                <th>Confidence</th>
+                                <th>Latency</th>
+                                <th>Firmware</th>
+                                <th>Mode</th>
+                                <th>Sample Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbl-history">
+                            <tr><td colspan="8" class="text-muted">Loading telemetry history...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- D4 & D6: OTA Campaigns & Alarms -->
             <div class="section-grid-2" id="sec-ota">
                 <div class="glass-card">
                     <div class="card-header">
-                        <h3><i class="fa-solid fa-timeline"></i> D4 — Kemajuan Kampanye OTA &amp; Deteksi Mandek</h3>
+                        <h3><i class="fa-solid fa-timeline"></i> D4 — OTA Campaign Progress &amp; Stall Detection</h3>
                     </div>
                     <div class="table-wrap">
                         <table class="data-table">
@@ -186,14 +254,14 @@
                                 <tr>
                                     <th>Campaign</th>
                                     <th>Device</th>
-                                    <th>Versi</th>
+                                    <th>Version</th>
                                     <th>State</th>
-                                    <th>Potongan</th>
-                                    <th>Durasi</th>
+                                    <th>Chunks</th>
+                                    <th>Elapsed</th>
                                 </tr>
                             </thead>
                             <tbody id="tbl-ota">
-                                <tr><td colspan="6" class="text-muted">Belum ada kampanye OTA.</td></tr>
+                                <tr><td colspan="6" class="text-muted">No OTA campaigns recorded yet.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -201,46 +269,46 @@
 
                 <div class="glass-card" id="sec-alarms">
                     <div class="card-header">
-                        <h3><i class="fa-solid fa-bell"></i> D6 — Daftar Alarm Aktif &amp; Riwayat</h3>
+                        <h3><i class="fa-solid fa-bell"></i> D6 — Active Alarms &amp; History</h3>
                     </div>
                     <div class="table-wrap">
                         <table class="data-table">
                             <thead>
                                 <tr>
-                                    <th>Waktu (UTC)</th>
+                                    <th>Time (UTC)</th>
                                     <th>Device</th>
-                                    <th>Tingkat</th>
-                                    <th>Jenis</th>
-                                    <th>Nilai / Ambang</th>
-                                    <th>Pesan</th>
+                                    <th>Severity</th>
+                                    <th>Type</th>
+                                    <th>Value / Threshold</th>
+                                    <th>Message</th>
                                 </tr>
                             </thead>
                             <tbody id="tbl-alarms">
-                                <tr><td colspan="6" class="text-muted">Tidak ada alarm.</td></tr>
+                                <tr><td colspan="6" class="text-muted">No alarms recorded.</td></tr>
                             </tbody>
                         </table>
                     </div>
                 </div>
             </div>
 
-            <!-- D5: Surat Mati (DLQ) & Riwayat Telemetri -->
+            <!-- D5: Dead Letter Queue -->
             <div class="glass-card">
                 <div class="card-header">
-                    <h3><i class="fa-solid fa-envelope-open-text"></i> D5 — Surat Mati Terakhir (Dead Letter Queue)</h3>
+                    <h3><i class="fa-solid fa-envelope-open-text"></i> D5 — Dead Letter Queue (Rejected Messages)</h3>
                 </div>
                 <div class="table-wrap">
                     <table class="data-table">
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>Waktu (UTC)</th>
-                                <th>Topik</th>
-                                <th>Alasan Penolakan</th>
-                                <th>Cuplikan Muatan</th>
+                                <th>Time (UTC)</th>
+                                <th>Topic</th>
+                                <th>Rejection Reason</th>
+                                <th>Payload Preview</th>
                             </tr>
                         </thead>
                         <tbody id="tbl-dlq">
-                            <tr><td colspan="5" class="text-muted">Tidak ada penolakan.</td></tr>
+                            <tr><td colspan="5" class="text-muted">No rejected messages.</td></tr>
                         </tbody>
                     </table>
                 </div>

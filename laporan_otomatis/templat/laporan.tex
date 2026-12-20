@@ -1,55 +1,164 @@
-\documentclass[11pt,a4paper]{article}
+\documentclass[10pt,a4paper]{article}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
 \usepackage[scaled=0.90]{helvet}
 \usepackage{courier}
-\usepackage[a4paper,margin=2.5cm]{geometry}
-\usepackage{amsmath,graphicx,booktabs,tabularx}
+\usepackage[a4paper,margin=1.9cm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx,array}
 \usepackage[hidelinks]{hyperref}
 
 \IfFileExists{nilai.tex}{\input{nilai}}{\input{templat/nilai_contoh}}
 
-\title{Laporan Otomatis Platform IoT5 (Kelas 5C)\\
-\large Sistem Inferensi Sensor Gas (Dataset D2 Drift)}
-\author{Platform Otomatis IoT5 — Tenant \texttt{g01}}
-\date{\periodeAwal{} s/d \periodeAkhir{}}
+\title{\textbf{ESP32-S3 TinyML Gas Sensor Platform}\\
+\large Automated Telemetry, 6-Gas Classification \& OTA Operations Report}
+\author{TinyML Edge \& Cloud Platform --- Tenant \texttt{g01} (Dataset D2 Drift $\cdot$ Model \texttt{P2-D2-v1})}
+\date{Reporting Period: \periodeAwal{} to \periodeAkhir{}}
 
 \begin{document}
 \maketitle
 
-\section*{Metadata Laporan}
-\begin{tabularx}{\textwidth}{@{}p{5.4cm}X@{}}
+\section*{Executive Metadata \& Integrity Digest}
+\begin{small}
+\begin{tabularx}{\textwidth}{@{}p{5.6cm}X@{}}
 \toprule
-Periode data & \periodeAwal{} sampai \periodeAkhir{} \\
-Dibangkitkan pada & \waktuBangkit{} \\
-Versi pembangkit & \versiPembangkit{} \\
-Jumlah perangkat terdaftar & \jumlahPerangkat{} \\
-Baris masuk perhitungan & \barisDipakai{} \\
-Baris dikecualikan & \barisDikecualikan{} (sintetis dan/atau di luar rentang) \\
-SHA-256 \texttt{stat.json} & \texttt{\hashStat{}} \\
+\textbf{Reporting Window (UTC)} & \periodeAwal{} through \periodeAkhir{} \\
+\textbf{Report Generated At} & \waktuBangkit{} \\
+\textbf{Pipeline Generator Version} & \versiPembangkit{} (\texttt{gnuplot} + \texttt{pdflatex -no-shell-escape}) \\
+\textbf{Registered Edge Nodes} & \jumlahPerangkat{} \\
+\textbf{Valid Telemetry Records Included} & \barisDipakai{} (\texttt{synthetic = false}, \texttt{out\_of\_range = false}) \\
+\textbf{Excluded Telemetry Records} & \barisDikecualikan{} (synthetic test vectors and/or out-of-range readings) \\
+\textbf{\texttt{stat.json} SHA-256 Digest} & \texttt{\footnotesize \hashStat{}} \\
 \bottomrule
 \end{tabularx}
+\end{small}
 
-\section{Kesehatan Penerimaan}
-Pada periode ini platform menerima \pesanDiterima{} pesan, menolak \pesanDitolak{} pesan ke tabel surat mati (\texttt{dead\_letters}), dan membuang \pesanDuplikat{} duplikat melalui batasan keunikan basis data; laju penolakan adalah \lajuPenolakan{}\%.
+\section{Registered Edge Devices \& Firmware Status (D1 \& D2)}
+Table~\ref{tab:devices} summarizes the live connection state, active dual-slot partition (\texttt{A}/\texttt{B}), and running firmware version reported by each edge device over MQTT (\texttt{state/online} with Last Will \& Testament).
 
-\section{Kelatenan Ujung ke Ujung}
-Kelatenan ujung ke ujung atas data nyata tersaring tercatat dengan median \latensiMedian{} ms, persentil ke-95 sebesar \latensiPsembilanlima{} ms, dan maksimum \latensiMaks{} ms.
+\begin{table}[htbp]
+  \centering
+  \caption{Registered ESP32-S3 Edge Devices and Active Firmware Telemetry.}
+  \label{tab:devices}
+  \footnotesize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllllll@{}}
+    \toprule
+    \textbf{Device ID} & \textbf{Tenant} & \textbf{Connection Status} & \textbf{Firmware} & \textbf{Slot} & \textbf{Mode} & \textbf{Last Seen (UTC)} \\
+    \midrule
+    \tabelPerangkat
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\section{6-Gas Channel Classification Breakdown (Dataset D2)}
+The ESP32-S3 executes an \texttt{int8}-quantized softmax classifier (\texttt{P2-D2-v1}, 128 sensor-array features across 6 target gases). Table~\ref{tab:gas} and Figure~\ref{fig:gas} detail the detection share, mean winning confidence, mean class probability across all valid inferences, and per-class inference latency for each gas channel.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Per-Gas Detection Distribution, Confidence, and Latency Summary (6 Classes).}
+  \label{tab:gas}
+  \scriptsize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrl@{}}
+    \toprule
+    \textbf{Gas Channel} & \textbf{Formula} & \textbf{Hits} & \textbf{Share} & \textbf{Win Conf.} & \textbf{Class Prob.} & \textbf{Lat. (ms)} & \textbf{Last Detected (UTC)} \\
+    \midrule
+    \tabelGas
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\IfFileExists{gbr/gas_distribution.pdf}{%
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.80\textwidth]{gbr/gas_distribution.pdf}
+  \caption[6-Gas Channel Distribution]{Detection share, mean winning confidence, and mean class probability across all 6 target gases (\texttt{dat/gas\_distribution.dat}).}
+  \label{fig:gas}
+\end{figure}
+}{}
+
+\section{Inference \& End-to-End Latency Performance (D3)}
+Across \barisDipakai{} valid hardware inferences, on-device ESP32-S3 TinyML execution achieved a minimum of \textbf{\latensiMinUs{}~$\mu$s}, median of \textbf{\latensiMedian{}~ms} (\textbf{\latensiMedianUs{}~$\mu$s}), 95th percentile (P95) of \textbf{\latensiPsembilanlima{}~ms} (\textbf{\latensiPsembilanlimaUs{}~$\mu$s}), and maximum of \textbf{\latensiMaks{}~ms} (\textbf{\latensiMaksUs{}~$\mu$s}). For SNTP-synchronized messages (\texttt{ts\_sync = true}), end-to-end broker-to-database ingestion latency recorded a median of \textbf{\latensiEtwoEMedian{}~ms} and P95 of \textbf{\latensiEtwoEPsembilanlima{}~ms} (maximum \latensiEtwoEMaks{}~ms).
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.78\textwidth]{gbr/latensi_cdf.pdf}
-  \caption[CDF Kelatenan]{Distribusi kumulatif kelatenan ujung ke ujung. Sumber data: \texttt{dat/latensi\_cdf.dat}; skrip: \texttt{gnuplot/latensi\_cdf.gp}.}
+  \includegraphics[width=0.76\textwidth]{gbr/latensi_cdf.pdf}
+  \caption[On-Device Inference Latency CDF]{Empirical cumulative distribution function (CDF) of on-device ESP32-S3 TinyML inference latency in microseconds (\texttt{dat/latensi\_cdf.dat}).}
+  \label{fig:latcdf}
 \end{figure}
 
-\section{Ringkasan Kampanye OTA}
-Tercatat \kampanyeOtaTotal{} kampanye OTA pada log status: \kampanyeOtaBerhasil{} berhasil (\texttt{CONFIRMED}), \kampanyeOtaRollback{} melakukan pemulihan (\texttt{ROLLED\_BACK}), dan \kampanyeOtaGagal{} berhenti di \texttt{FAILED}.
+\section{Ingestion Health, Dead Letter Queue \& Alarms (D5 \& D6)}
+During this reporting window, the Rust ingestion backend accepted \textbf{\pesanDiterima{}} valid MQTT messages, quarantined \textbf{\pesanDitolak{}} malformed or unauthorized messages into the Dead Letter Queue (\texttt{dead\_letters}), and deduplicated \textbf{\pesanDuplikat{}} replayed messages via database uniqueness constraints (\texttt{UNIQUE (device\_id, msg\_id)}), yielding an overall rejection rate of \textbf{\lajuPenolakan{}\%}.
 
-\begin{figure}[htbp]
+\begin{table}[htbp]
   \centering
-  \includegraphics[width=0.78\textwidth]{gbr/ota_timeline.pdf}
-  \caption[Diagram Waktu Kampanye OTA]{Diagram waktu transisi keadaan skenario OTA. Sumber data: \texttt{dat/ota\_timeline.dat}; skrip: \texttt{gnuplot/ota\_timeline.gp}.}
+  \caption{Dead Letter Queue (DLQ) Rejection Reasons Breakdown.}
+  \label{tab:dlq}
+  \footnotesize
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    \textbf{Schema / Validation Rejection Reason} & \textbf{Rejected Count} \\
+    \midrule
+    \tabelDlq
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Active and Historical Platform Alarms (\texttt{events\_alarm}).}
+  \label{tab:alarms}
+  \footnotesize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
+    \toprule
+    \textbf{Timestamp (UTC)} & \textbf{Device} & \textbf{Severity} & \textbf{Alarm Type} & \textbf{Trigger / Threshold} \\
+    \midrule
+    \tabelAlarm
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\section{Over-the-Air (OTA) Firmware Campaigns (D4)}
+A total of \textbf{\kampanyeOtaTotal{}} chunked MQTT OTA campaigns were tracked in \texttt{ota\_campaigns}: \textbf{\kampanyeOtaBerhasil{}} reached \texttt{CONFIRMED} (verified post-reboot self-test on dual-slot partition), \textbf{\kampanyeOtaRollback{}} triggered automatic rollback (\texttt{ROLLED\_BACK}), and \textbf{\kampanyeOtaGagal{}} terminated in \texttt{FAILED}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Recent Over-the-Air (OTA) Firmware Deployment Campaigns.}
+  \label{tab:ota}
+  \scriptsize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llllrrl@{}}
+    \toprule
+    \textbf{Campaign ID} & \textbf{Device} & \textbf{Target FW} & \textbf{State} & \textbf{Chunks} & \textbf{Elapsed} & \textbf{Last Updated (UTC)} \\
+    \midrule
+    \tabelOta
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\IfFileExists{gbr/ota_timeline.pdf}{%
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.72\textwidth]{gbr/ota_timeline.pdf}
+  \caption[OTA State Transition Timeline]{OTA campaign state transition verification timeline (\texttt{dat/ota\_timeline.dat}).}
+  \label{fig:otatimeline}
 \end{figure}
+}{}
+
+\clearpage
+\section{Recent Database Telemetry History Log}
+Table~\ref{tab:history} presents the latest 15 validated inference records stored in PostgreSQL (\texttt{telemetry\_inference}), mirroring the live \emph{Database Telemetry History Log} on the web dashboard.
+
+\begin{table}[!htbp]
+  \centering
+  \caption{Latest 15 Validated Inference Records from \texttt{telemetry\_inference}.}
+  \label{tab:history}
+  \scriptsize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllllll@{}}
+    \toprule
+    \textbf{Timestamp (UTC)} & \textbf{Device} & \textbf{Detected Gas} & \textbf{Conf.} & \textbf{Inference Latency} & \textbf{FW} & \textbf{Sample Source} \\
+    \midrule
+    \tabelHistori
+    \bottomrule
+  \end{tabular*}
+\end{table}
 
 \end{document}
