@@ -653,6 +653,23 @@ async fn handle_iot5_message(
                 .bind(chunk_tot)
                 .execute(db)
                 .await;
+            } else if matches!(state.as_str(), "IDLE" | "CONFIRMED" | "SELF_TEST") {
+                // Pasca-reboot, RAM ESP32 kosong sehingga campaign_id="none"; selesaikan kampanye REBOOTING terbaru
+                let next_st = if state == "IDLE" { "CONFIRMED" } else { state.as_str() };
+                let _ = sqlx::query(
+                    "UPDATE ota_campaigns
+                     SET state_terakhir = $1, alasan_terakhir = COALESCE($2, 'kampanye_selesai'), updated_at = now()
+                     WHERE campaign_id = (
+                       SELECT campaign_id FROM ota_campaigns
+                       WHERE device_id = $3 AND state_terakhir IN ('REBOOTING', 'SELF_TEST')
+                       ORDER BY updated_at DESC LIMIT 1
+                     )",
+                )
+                .bind(next_st)
+                .bind(&alasan)
+                .bind(device_id)
+                .execute(db)
+                .await;
             }
 
             match res {
