@@ -6,3 +6,4 @@
 /.venv
 /data/raw/
 /firmware_v1.*.bin
+!/firmware_v1.0.8.bin

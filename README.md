@@ -5,7 +5,10 @@
 
 - **Live Web Dashboard**: https://iotrust.duckdns.org
 - **Tenant / Device ID**: `g01` / `g01-b01`
-- **Active Firmware**: `v1.0.8` (Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
+- **Firmware & File Uji OTA Siap Pakai**: [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin) (`v1.0.8`, Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
+- **Dokumen Laporan Akhir Terbaru**:
+  - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>) *(20 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
+  - Kelas 5C (Cloud Platform, OTA & Reporting — Kel. 16): [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>) *(28 halaman, sumber: [`laporan_5C.tex`](<dokumen laporan/laporan_5C.tex>))*
 
 ---
 
@@ -277,16 +280,19 @@ espflash flash --partition-table partitions.csv --monitor target\xtensa-esp32s3-
    - Klik tombol **`Generate PDF`** di bagian atas dashboard. Server akan menjalankan pipeline `gnuplot` + `pdflatex` di Azure VM dan mengunduh berkas `iot5_report_YYYY-MM-DD.pdf` berbahasa Inggris secara otomatis.
 
 ### E. Cara Melakukan Update Firmware via OTA dari Dashboard
-1. Naikkan konstanta `FW_VERSION` dan `FW_VERSION_CODE` di [src/main.rs](src/main.rs) (misal dari `"1.0.4"` / `10004` menjadi `"1.0.5"` / `10005` — *version code* harus lebih besar dari versi yang sedang berjalan agar lolos proteksi anti-downgrade).
+> **File Percobaan OTA Siap Pakai**: Di repositori ini sudah disertakan berkas biner [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin) (`v1.0.8`, `FW_VERSION_CODE = 10008`) yang dapat langsung diunduh dari GitHub dan diunggah ke panel OTA di dashboard untuk menguji upgrade nirkabel dari perangkat `g01-b01` (`v1.0.7` → `v1.0.8`).
+
+Jika ingin membangun versi baru berikutnya (misal `v1.0.9`):
+1. Naikkan konstanta `FW_VERSION` dan `FW_VERSION_CODE` di [src/main.rs](src/main.rs) (misal dari `"1.0.8"` / `10008` menjadi `"1.0.9"` / `10009` — *version code* harus lebih besar dari versi yang sedang berjalan agar lolos proteksi anti-downgrade).
 2. Bangun dan ekspor *application image* `.bin` menggunakan `espflash save-image`:
    ```powershell
    . $HOME\export-esp.ps1
    cargo build --release
-   espflash save-image --chip esp32s3 target\xtensa-esp32s3-espidf\release\iot firmware_v1.0.5.bin
+   espflash save-image --chip esp32s3 target\xtensa-esp32s3-espidf\release\iot firmware_v1.0.9.bin
    ```
 3. Pada kartu **OTA Model / Firmware** di dashboard:
-   - Ketik versi `1.0.5`
-   - Klik **Choose Firmware (.bin)** dan pilih `firmware_v1.0.5.bin`
+   - Ketik versi (misal `1.0.8` untuk file percobaan [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin), atau `1.0.9`)
+   - Klik **Choose Firmware (.bin)** dan pilih file `.bin`-nya
    - Klik **Send OTA Update**
 4. Amati **LED RGB berkedip Biru/Cyan cepat + LED Biru berkedip cepat** selama potongan dikirim, diikuti **LED RGB Ungu 3×** saat siap reboot, lalu **LED RGB Hijau-Toska 4×** saat firmware baru terkonfirmasi (`CONFIRMED`) di tabel **D4 — OTA Campaign Progress**.
 
@@ -323,8 +329,10 @@ Untuk langsung mengetes hasil klasifikasi ke-6 gas di terminal (membandingkan ha
 # 2. Pembangkitan laporan PDF otomatis via terminal di Azure VM
 cd ~/laporan_otomatis && set -a && source /etc/tinyml-backend.env && set +a && ./jalankan.sh 2026-12-01 2026-12-31
 
-# 3. Kompilasi dokumen laporan akademik utama (dok/laporan.tex -> dok/laporan.pdf)
-cd dok && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && bibtex laporan && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex && pdflatex -interaction=nonstopmode -no-shell-escape laporan.tex
+# 3. Kompilasi dokumen laporan akademik utama Kelas 5A & Kelas 5C
+cd "dokumen laporan"
+pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && bibtex LAPORAN_IOT_5A && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex
+pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && bibtex LAPORAN_IOT_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex
 ```
 
 ---
@@ -365,9 +373,15 @@ iot/
 │   ├── tools/                  # agregasi.py, statistik.py, bangkit_nilai.py (anti-injeksi LaTeX)
 │   ├── gnuplot/                # gas_distribution.gp, latensi_cdf.gp, ota_timeline.gp, dll.
 │   └── templat/laporan.tex     # Templat LaTeX laporan operasional otomatis
-├── dok/                        # Dokumen kontrak MQTT/OTA v1.0, catatan kalibrasi, & laporan akademik
+├── dokumen laporan/            # Laporan Tugas Akhir Kelas 5A & 5C, sumber LaTeX, grafik, & catatan kalibrasi
+│   ├── LAPORAN_IOT_5A.pdf      # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (20 halaman)
+│   ├── LAPORAN_IOT_5C.pdf      # Laporan Final Kelas 5C — Cloud Platform, OTA & Reporting (28 halaman)
+│   ├── laporan_5A.tex          # Sumber LaTeX Laporan Kelas 5A
+│   ├── laporan_5C.tex          # Sumber LaTeX Laporan Kelas 5C
+│   └── catatan_kalibrasi.md    # Dokumentasi batas klaim Replay Mode vs Live Mode
 ├── data/                       # Kartu data D2 & daftar checksum SHA-256
 ├── hasil/                      # Artefak metrik evaluasi, log verifikasi papan fisik, & checksum
+├── firmware_v1.0.8.bin         # File biner aplikasi ESP32-S3 siap pakai untuk percobaan/demo OTA
 ├── partitions.csv              # Tabel partisi flash 16 MB ESP32-S3 (factory + ota_0 + ota_1)
 └── build.rs                    # Injeksi variabel lingkungan .env saat kompilasi firmware
 ```
@@ -377,10 +391,15 @@ iot/
 ## 6. Identitas, Lingkungan, Peta Bukti & Catatan Keamanan
 
 ### 6.1 Identitas Kelompok & Pembagian Kerja
-- **Mata Kuliah**: Teknologi IoT, Semester 5 — Departemen Teknik Instrumentasi, ITS
-- **Kelas & Tenant**: Kelas 5A (Edge) & Kelas 5C (Platform Cloud) — Tenant **`g01`**, Perangkat **`g01-b01`**
-- **Anggota & Pembagian Kerja**:
-  - **Abel Sukmadian** (`abelsukmadian15@gmail.com`): mengerjakan keseluruhan rantai 5A (unduhan & kartu data D2, pelatihan Expanding Forward CV anti-kebocoran, kuantisasi `int8` & ekspor otomatis ke `src/model.rs`, firmware modular Embedded Rust ESP32-S3 dengan indikator RGB/Biru & klien OTA 10-keadaan, uji papan fisik) serta 5C (Mosquitto ACL, layanan ingestion Rust Axum + PostgreSQL DLQ/deduplikasi, web dashboard 6-gas & history log, server OTA chunked MQTT, serta rantai export PDF otomatis `gnuplot` + LaTeX).
+- **Mata Kuliah**: Teknologi IoT, Semester 5 — Prodi D4 Teknologi Rekayasa Instrumentasi, Departemen Teknik Instrumentasi, ITS
+- **Dosen Pengampu**: Ahmad Radhy, S.Si., M.Si.
+- **Kelas & Tenant**: Kolaborasi Lintas Kelas 5A (Edge) & Kelas 5C (Cloud Platform) — Tenant **`g01`**, Perangkat **`g01-b01`**
+- **Kelompok 17 — Kelas 5A (Edge, TinyML & Embedded Rust)** ([`LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>)):
+  - **Rosi Nisa'ul 'Alamin** (`2042241032`)
+  - **Klanish Andayana K.** (`2042241033`)
+- **Kelompok 16 — Kelas 5C (Cloud Platform, OTA Server & Automated Reporting)** ([`LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>)):
+  - **Sukma Alfa Rizqi** (`2042241067`)
+  - **Abel Nailah Sukmadian** (`2042241068`)
 
 ### 6.2 Daftar Versi Perangkat Lunak & Lingkungan
 - **Python (5A lokal)**: Python `3.14` (`numpy 2.5.5`, `scikit-learn 1.10.0`, `scipy 1.18.1`, `pyyaml 6.0.5`, `paho-mqtt 2.2.0`, `jsonschema 4.26.0` — rincian lengkap di [hasil/lingkungan.txt](hasil/lingkungan.txt)).
@@ -398,11 +417,12 @@ iot/
 | Uji Paritas 100 Vektor Acuan di ESP32-S3 (`selisih_maks=0.010339`) | [hasil/uji_acuan_papan.csv](hasil/uji_acuan_papan.csv), [hasil/vektor_acuan_D2.csv](hasil/vektor_acuan_D2.csv) |
 | Benchmark Latensi 1.000× di ESP32-S3 (`med=175 µs`, `p95=220 µs`) | [hasil/waktu_inferensi.csv](hasil/waktu_inferensi.csv) |
 | Validasi Skema DLQ (`T-ING-01..05`) & Deduplikasi (`T-MQTT-04`) | [hasil/surat_mati_contoh.csv](hasil/surat_mati_contoh.csv), [hasil/penghitung_penerimaan.csv](hasil/penghitung_penerimaan.csv), [hasil/bukti_dedup.log](hasil/bukti_dedup.log) |
-| Skenario OTA (`T-OTA-01..07`) & OTA Fisik `1.0.1` → `1.0.4` (`CONFIRMED`) | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), tabel PostgreSQL `ota_campaigns` |
-| Laporan Operasional PDF Otomatis (Bahasa Inggris, 6-Gas & History Log) | [laporan_otomatis/hasil/laporan_20261220.pdf](laporan_otomatis/hasil/laporan_20261220.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) + `.sha256` |
+| Skenario OTA (`T-OTA-01..07`), 6× OTA Fisik `1.0.2` → `1.0.7` (`CONFIRMED`, `0` DLQ) & Biner Uji OTA `1.0.8` | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), [firmware_v1.0.8.bin](firmware_v1.0.8.bin), tabel PostgreSQL `ota_campaigns` |
+| Ketahanan Broker Restart (`I6`, pulih `3,94 s`, `0` QoS 1 loss) & Scan Kredensial (`T-SEC-04`) | [hasil/bukti_ketahanan_I6.log](hasil/bukti_ketahanan_I6.log), [hasil/bukti_scan_kredensial.log](hasil/bukti_scan_kredensial.log) |
+| Laporan Akhir Kelas 5A & Kelas 5C + Laporan Operasional PDF Otomatis `v1.1.0` | [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>), [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>), [laporan_otomatis/hasil/laporan_20261220.pdf](laporan_otomatis/hasil/laporan_20261220.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) |
 
 ### 6.4 Status Terbuka & Pernyataan `[PERLU VERIFIKASI]`
-1. **Pembacaan larik sensor gas MOX & ADC fisik (`ModeOperasi::Live`, `T-LIV-01`) `[PERLU VERIFIKASI]`** — kerangka kode `ModeOperasi::Live` tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik 16 sensor gas MOX belum tersedia ([dok/catatan_kalibrasi.md](dok/catatan_kalibrasi.md)); saat ini perangkat keras ESP32-S3 beroperasi pada `ModeOperasi::Replay` (`synthetic = false`).
+1. **Pembacaan larik sensor gas MOX & ADC fisik (`ModeOperasi::Live`, `T-LIV-01`) `[PERLU VERIFIKASI]`** — kerangka kode `ModeOperasi::Live` tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik 16 sensor gas MOX belum tersedia ([`dokumen laporan/catatan_kalibrasi.md`](<dokumen laporan/catatan_kalibrasi.md>)); saat ini perangkat keras ESP32-S3 beroperasi pada `ModeOperasi::Replay` (`synthetic = false`).
 2. **Uji gagal boot watchdog perangkat keras dengan biner sengaja-crash (`T-OTA-05`) `[PERLU VERIFIKASI]`** — telah diverifikasi pada level FSM dan basis data; injeksi biner `-failtest` pada flash fisik menyusul.
 3. **Pembandingan statistik lintas-perangkat `[PERLU VERIFIKASI]`** — saat ini terdapat 1 node fisik aktif (`g01-b01`); pembandingan antarperangkat membutuhkan $\ge 2$ node aktif.
 
