@@ -4,9 +4,40 @@
 /.env
 /.venv
 /data/raw/
+/components/
 /firmware_v*.bin
 !/firmware_v1.0.8.bin
 /firmware.bin
 /ota_v2.bin
+
+# Personal signatures & legacy drafts/screenshots (kept locally, not pushed)
+dokumen laporan/ttd_*.png
+dokumen laporan/laporan.pdf
+dokumen laporan/laporan.tex
+dokumen laporan/tangkapan_dasbor/dasbor_full.png
+laporan_otomatis/dat/agregasi_raw.json
+laporan_otomatis/hasil/laporan_20261218.pdf*
+laporan_otomatis/hasil/laporan_20261220.pdf*
+
+# Legacy pre-revision UCI D1 artifacts (active project uses UCI D2)
+data/kartu_data_D1.md
+data/checksums.sha256
+py/konfigurasi.yaml
+py/latih.py
+py/muat.py
+py/praproses.py
+tools/buat_vektor_acuan.py
+tools/ekspor_bobot.py
+hasil/dampak_kuantisasi.json
+hasil/manifes_uji.json
+hasil/manifes_uji.json.sha256
+hasil/matriks_kerancuan.csv
+hasil/metrik_baseline.json
+hasil/metrik_utama.json
+hasil/model_P1.npz
+hasil/model_P1.npz.sha256
+hasil/skor_per_lipatan.csv
+hasil/vektor_acuan.csv
+
 __pycache__/
 *.pyc
