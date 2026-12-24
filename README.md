@@ -364,7 +364,10 @@ iot/
 ├── tools/                      # Alat bantu ekspor bobot & simulator pengujian kontrak
 │   ├── ekspor_bobot_d2.py      # Kuantisasi float32 -> int8 & generator src/model.rs
 │   ├── buat_vektor_acuan_d2.py # Generator 100 vektor acuan ke src/vektor_acuan.rs
-│   └── sim_ota_m6.py           # Penguji skenario kontrak OTA T-OTA-01..07
+│   ├── penerbit_tiruan.py      # Penerbit MQTT sintetis untuk uji beban & kontrak
+│   ├── uji_ingestion_m3.py     # Uji validasi skema & DLQ T-ING-01..05
+│   ├── uji_dedup_m5.py         # Uji deduplikasi QoS 1 T-MQTT-04
+│   └── uji_ota_m6.py           # Penguji skenario kontrak OTA T-OTA-01..07
 ├── platform/                   # Layanan Cloud Platform (Kelas 5C — Azure VM)
 │   ├── ingestion/              # Backend Rust Axum (main.rs, Cargo.toml, Cargo.lock)
 │   ├── basisdata/skema.sql     # Skema tabel PostgreSQL & indeks deduplikasi

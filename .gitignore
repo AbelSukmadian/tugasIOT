@@ -9,6 +9,7 @@
 !/firmware_v1.0.8.bin
 /firmware.bin
 /ota_v2.bin
+/IoT5_*.zip
 
 # Personal signatures & legacy drafts/screenshots (kept locally, not pushed)
 dokumen laporan/ttd_*.png
