@@ -5,7 +5,7 @@
 
 - **Live Web Dashboard**: https://iotrust.duckdns.org
 - **Tenant / Device ID**: `g01` / `g01-b01`
-- **Active Firmware**: `v1.0.4` (Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
+- **Active Firmware**: `v1.0.8` (Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
 
 ---
 
@@ -93,7 +93,7 @@ flowchart TB
 
 | Lapisan | Modul / Layanan | Peran Utama |
 |---|---|---|
-| **Offline ML** | `py/muat_d2.py`, `py/praproses_d2.py`, `py/latih_d2.py` | Memuat 10 batch Dataset D2, membekukan manifes uji `B8–B10` sebelum tuning, menstandarkan 128 fitur hanya dari statistik data latih (`B1–B7`), dan melatih pengklasifikasi linier multikelas terkalibrasi. |
+| **Offline ML** | `py/muat_d2.py`, `py/praproses_d2.py`, `py/latih_d2.py`, `py/demo_klasifikasi_d2.py` | Memuat 10 batch Dataset D2, membekukan manifes uji `B8–B10` sebelum tuning, menstandarkan 128 fitur hanya dari statistik data latih (`B1–B7`), melatih *Multinomial Logistic Regression* (1-Layer Softmax), serta menyediakan skrip tunggal uji klasifikasi langsung. |
 | **Offline ML** | `tools/ekspor_bobot_d2.py`, `tools/buat_vektor_acuan_d2.py` | Mengkuantisasi bobot `float32` ke `int8` (`768 B`) menjadi kode Rust `src/model.rs` serta mengekspor 100 vektor uji emas ke `src/vektor_acuan.rs`. |
 | **Edge ESP32-S3** | `src/inferensi.rs` & `src/model.rs` | Mesin inferensi murni tanpa ketergantungan jaringan/HAL: *standard scaling*, perkalian matriks `int8` terdekuantisasi, *numerically-stable softmax* 6 kelas, dan uji paritas terhadap Python. |
 | **Edge ESP32-S3** | `src/indikator.rs` | Driver RMT v5 untuk LED RGB internal WS2812B (`GPIO48`) dan GPIO Output untuk LED biru internal (`GPIO2`) sebagai indikator visual status Wi-Fi, MQTT, dan OTA. |
@@ -290,7 +290,27 @@ espflash flash --partition-table partitions.csv --monitor target\xtensa-esp32s3-
    - Klik **Send OTA Update**
 4. Amati **LED RGB berkedip Biru/Cyan cepat + LED Biru berkedip cepat** selama potongan dikirim, diikuti **LED RGB Ungu 3×** saat siap reboot, lalu **LED RGB Hijau-Toska 4×** saat firmware baru terkonfirmasi (`CONFIRMED`) di tabel **D4 — OTA Campaign Progress**.
 
-### F. Menjalankan Pipeline Pelatihan ML & Laporan via CLI
+### F. Menguji Model AI Secara Langsung dalam 1 File (`py/demo_klasifikasi_d2.py`)
+Model AI pada proyek ini menggunakan algoritma **Multinomial Logistic Regression dengan Regularisasi L2** (*1-Layer Linear Neural Network + Softmax Activation*) yang dikemas dalam satu berkas `hasil/model_P2.npz` (dan dikuantisasi ke `int8` sebesar `768 byte` di [src/model.rs](src/model.rs)).
+
+Untuk langsung mengetes hasil klasifikasi ke-6 gas di terminal (membandingkan hasil **TinyML `int8` ESP32-S3** vs **Python `float32`** lengkap dengan grafik bar probabilitas tiap gas), jalankan satu berkas [py/demo_klasifikasi_d2.py](py/demo_klasifikasi_d2.py):
+
+```powershell
+# 1. Uji klasifikasi langsung (bisa langsung jalan setelah git clone!)
+.\.venv\Scripts\python.exe py\demo_klasifikasi_d2.py
+
+# 2. Mode interaktif (ketik nomor indeks sampel atau 'acak' untuk tes live satu per satu)
+.\.venv\Scripts\python.exe py\demo_klasifikasi_d2.py --interaktif
+
+# 3. Lihat rincian probabilitas 6 gas pada indeks sampel tertentu
+.\.venv\Scripts\python.exe py\demo_klasifikasi_d2.py --detail 13897
+
+# 4. Sekaligus training ulang dari awal lalu langsung tampilkan hasil klasifikasi
+.\.venv\Scripts\python.exe py\demo_klasifikasi_d2.py --latih-ulang
+```
+*(Catatan: Jika folder `data/raw/d2/` sudah diunduh, skrip otomatis menguji seluruh `13.910` sampel UCI D2; jika repositori baru di-clone dari GitHub tanpa `data/raw/`, skrip otomatis menggunakan 100 vektor uji asli dari `src/vektor_acuan.rs` sehingga tetap langsung berjalan).*
+
+### G. Menjalankan Pipeline Pelatihan ML Lengkap & Laporan via CLI
 ```powershell
 # 1. Pelatihan ulang & ekspor bobot kuantisasi Dataset D2 (Lokal Windows)
 .\.venv\Scripts\python.exe py\muat_d2.py
@@ -326,6 +346,7 @@ iot/
 │   ├── telemetri.rs            # Penyusun payload JSON Kontrak MQTT v1.0 & pembatas laju
 │   └── diagnostik.rs           # Pembacaan heap, uptime mikrodetik, alasan reset, & slot aktif
 ├── py/                         # Pipeline Machine Learning Python (Dataset UCI D2)
+│   ├── demo_klasifikasi_d2.py  # Skrip tunggal siap-jalan untuk mengetes & demo klasifikasi model AI
 │   ├── muat_d2.py              # Unduh, verifikasi checksum SHA-256, & pembekuan manifes D2
 │   ├── praproses_d2.py         # StandardScaler bebas-kebocoran & skema Expanding Forward CV
 │   └── latih_d2.py             # Pelatihan baseline, tuning model utama, evaluasi holdout & drift B1

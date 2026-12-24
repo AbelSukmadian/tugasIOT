@@ -45,8 +45,8 @@ const DEVICE_ID: &str = match option_env!("DEVICE_ID") {
     None => "g01-b01",
 };
 
-const FW_VERSION: &str = "1.0.4";
-const FW_VERSION_CODE: u32 = 10004;
+const FW_VERSION: &str = "1.0.8";
+const FW_VERSION_CODE: u32 = 10008;
 const AMBANG_SELISIH_ACUAN: f32 = 0.05;
 const INFERENCE_INTERVAL_MS: u64 = 2_000; // <= 1 pesan/detik (Kontrak MQTT v1.0)
 const HEALTH_INTERVAL_MS: u64 = 60_000;   // <= 1 pesan/menit (Kontrak MQTT v1.0)
