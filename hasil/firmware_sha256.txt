@@ -1,0 +1,10 @@
+# SHA-256 Digest & Ukuran Byte Image Firmware ESP32-S3 (g01-b01, Kontrak v1.0)
+# Format: <sha256>  <size_bytes>  <filename>  <keterangan>
+6f49b07bb38c8662c96ea9fb243a10a922112daebdab5d207dcb39e4e82d76eb    1440288  firmware_v1.0.1.bin  # Initial ESP32-S3 hardware release (UCI D2 int8 P2-D2-v1, dual-slot OTA)
+6f49b07bb38c8662c96ea9fb243a10a922112daebdab5d207dcb39e4e82d76eb    1440288  firmware_v1.0.2.bin  # OTA test release v1.0.2 (chunked MQTT OTA 1024 B/chunk verified)
+5e12ebfcff61ac0ba2b35cd26bec53997c73fe3b5d820a557df9b2a6b307538a    1440288  firmware_v1.0.3.bin  # OTA test release v1.0.3 (Slot A -> Slot B switchover CONFIRMED)
+15e19bfcddfdcb6ae6300731b63a4dbeb8a2504f7dd71904a9bcfc32778a6485    1467504  firmware_v1.0.4.bin  # Added internal WS2812B RGB (GPIO48) & Blue LED (GPIO2) state indicators
+15e19bfcddfdcb6ae6300731b63a4dbeb8a2504f7dd71904a9bcfc32778a6485    1467504  firmware_v1.0.5.bin  # Duplicate image saved prior to source rebuild during OTA verification
+e11f0e1781fdb64a7b3a947eea0d033a3de5a6078d547980578588ba56b83dbd    1467504  firmware_v1.0.6.bin  # Rebuilt image with version bump 1.0.6 (FW_VERSION_CODE=10006)
+63357dc01a04199d55a3dcf1c3dab0921352748055d55dc8b2461a0d1b73003e    1467504  firmware_v1.0.7.bin  # Live physical ESP32-S3 OTA CONFIRMED release (FW_VERSION_CODE=10007)
+86f8e54bac8872f62ffd216afd1d8a3cba7e840b7cad066e9ecd85a1a248626f    1469696  firmware_v1.0.8.bin  # Credential-free public OTA test binary (NVS MQTT auth, FW_VERSION_CODE=10008)

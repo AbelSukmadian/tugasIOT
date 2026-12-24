@@ -11,105 +11,181 @@
     }
   ],
   "baris_dikecualikan": 12,
-  "baris_dipakai": 12326,
+  "baris_dipakai": 15254,
   "devices": [
     {
       "alasan": "will",
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "last_seen_utc": "2026-12-20 16:54:17Z",
+      "fw_version": "1.0.7",
+      "last_seen_utc": "2026-12-24 06:17:00Z",
       "mode": "replay",
-      "slot_aktif": "A",
+      "slot_aktif": "B",
       "status": "offline",
       "tenant": "g01"
     }
   ],
   "gas_breakdown": [
     {
-      "count": 2258,
+      "count": 2814,
       "formula": "C2H5OH",
       "idx": 0,
       "key": "etanol",
-      "last_seen_utc": "2026-12-20 16:50:23Z",
-      "mean_class_prob_pct": 18.68,
-      "mean_latency_ms": 0.315,
-      "mean_win_conf_pct": 76.07,
+      "last_seen_utc": "2026-12-21 04:23:11Z",
+      "mean_class_prob_pct": 18.78,
+      "mean_latency_ms": 0.317,
+      "mean_win_conf_pct": 76.13,
       "name": "Ethanol",
-      "share_pct": 18.32
+      "share_pct": 18.45
     },
     {
-      "count": 1629,
+      "count": 2023,
       "formula": "C2H4",
       "idx": 1,
       "key": "etilena",
-      "last_seen_utc": "2026-12-20 16:50:52Z",
-      "mean_class_prob_pct": 11.37,
-      "mean_latency_ms": 0.316,
-      "mean_win_conf_pct": 62.91,
+      "last_seen_utc": "2026-12-21 04:22:35Z",
+      "mean_class_prob_pct": 11.41,
+      "mean_latency_ms": 0.319,
+      "mean_win_conf_pct": 62.92,
       "name": "Ethylene",
-      "share_pct": 13.22
+      "share_pct": 13.26
     },
     {
-      "count": 1250,
+      "count": 1557,
       "formula": "NH3",
       "idx": 2,
       "key": "amonia",
-      "last_seen_utc": "2026-12-20 16:51:12Z",
-      "mean_class_prob_pct": 14.16,
-      "mean_latency_ms": 0.316,
+      "last_seen_utc": "2026-12-21 04:23:07Z",
+      "mean_class_prob_pct": 14.23,
+      "mean_latency_ms": 0.319,
       "mean_win_conf_pct": 95.24,
       "name": "Ammonia",
-      "share_pct": 10.14
+      "share_pct": 10.21
     },
     {
-      "count": 2827,
+      "count": 3494,
       "formula": "CH3CHO",
       "idx": 3,
       "key": "asetaldehida",
-      "last_seen_utc": "2026-12-20 16:51:10Z",
-      "mean_class_prob_pct": 22.73,
-      "mean_latency_ms": 0.317,
-      "mean_win_conf_pct": 51.08,
+      "last_seen_utc": "2026-12-21 04:23:17Z",
+      "mean_class_prob_pct": 22.69,
+      "mean_latency_ms": 0.319,
+      "mean_win_conf_pct": 51.05,
       "name": "Acetaldehyde",
-      "share_pct": 22.94
+      "share_pct": 22.91
     },
     {
-      "count": 1465,
+      "count": 1806,
       "formula": "C3H6O",
       "idx": 4,
       "key": "aseton",
-      "last_seen_utc": "2026-12-20 16:51:00Z",
-      "mean_class_prob_pct": 13.26,
-      "mean_latency_ms": 0.317,
-      "mean_win_conf_pct": 88.19,
+      "last_seen_utc": "2026-12-21 04:22:43Z",
+      "mean_class_prob_pct": 13.22,
+      "mean_latency_ms": 0.319,
+      "mean_win_conf_pct": 88.17,
       "name": "Acetone",
-      "share_pct": 11.89
+      "share_pct": 11.84
     },
     {
-      "count": 2897,
+      "count": 3560,
       "formula": "C7H8",
       "idx": 5,
       "key": "toluena",
-      "last_seen_utc": "2026-12-20 16:50:58Z",
-      "mean_class_prob_pct": 19.79,
-      "mean_latency_ms": 0.316,
-      "mean_win_conf_pct": 54.43,
+      "last_seen_utc": "2026-12-21 04:23:09Z",
+      "mean_class_prob_pct": 19.67,
+      "mean_latency_ms": 0.319,
+      "mean_win_conf_pct": 54.36,
       "name": "Toluene",
-      "share_pct": 23.5
+      "share_pct": 23.34
     }
   ],
   "jumlah_perangkat": 1,
   "kampanye_ota": {
-    "berhasil": 6,
+    "berhasil": 9,
+    "durasi_per_state": [
+      {
+        "count": 9,
+        "max_s": 22033.61,
+        "mean_s": 2530.64,
+        "state": "CONFIRMED"
+      },
+      {
+        "count": 4,
+        "max_s": 0.37,
+        "mean_s": 0.21,
+        "state": "FAILED"
+      },
+      {
+        "count": 4,
+        "max_s": 0.0,
+        "mean_s": 0.0,
+        "state": "IDLE"
+      },
+      {
+        "count": 2,
+        "max_s": 129.46,
+        "mean_s": 66.83,
+        "state": "DOWNLOADING"
+      },
+      {
+        "count": 1,
+        "max_s": 0.0,
+        "mean_s": 0.0,
+        "state": "OFFERED"
+      }
+    ],
     "gagal": 4,
     "riwayat": [
+      {
+        "alasan": "kampanye_selesai",
+        "campaign_id": "ota-20261221042127-1.0.7",
+        "chunk_diterima": 1434,
+        "chunk_total": 1434,
+        "device_id": "g01-b01",
+        "duration_s": 120,
+        "fw_version": "1.0.7",
+        "state": "CONFIRMED",
+        "updated_utc": "2026-12-21 04:23:27Z"
+      },
+      {
+        "alasan": "kampanye_selesai",
+        "campaign_id": "ota-20261221032835-1.0.6",
+        "chunk_diterima": 1434,
+        "chunk_total": 1434,
+        "device_id": "g01-b01",
+        "duration_s": 99,
+        "fw_version": "1.0.6",
+        "state": "CONFIRMED",
+        "updated_utc": "2026-12-21 03:30:15Z"
+      },
+      {
+        "alasan": "kampanye_selesai",
+        "campaign_id": "ota-20261221031740-1.0.5",
+        "chunk_diterima": 1434,
+        "chunk_total": 1434,
+        "device_id": "g01-b01",
+        "duration_s": 97,
+        "fw_version": "1.0.5",
+        "state": "CONFIRMED",
+        "updated_utc": "2026-12-21 03:19:17Z"
+      },
+      {
+        "alasan": "",
+        "campaign_id": "ota-20261221031038-1.0.5",
+        "chunk_diterima": 1244,
+        "chunk_total": 1434,
+        "device_id": "g01-b01",
+        "duration_s": 129,
+        "fw_version": "1.0.5",
+        "state": "DOWNLOADING",
+        "updated_utc": "2026-12-21 03:12:48Z"
+      },
       {
         "alasan": "kampanye_selesai",
         "campaign_id": "ota-20261220155700-1.0.4",
         "chunk_diterima": 1434,
         "chunk_total": 1434,
         "device_id": "g01-b01",
-        "duration_s": 95,
+        "duration_s": 96,
         "fw_version": "1.0.4",
         "state": "CONFIRMED",
         "updated_utc": "2026-12-20 15:58:36Z"
@@ -131,7 +207,7 @@
         "chunk_diterima": 1407,
         "chunk_total": 1407,
         "device_id": "g01-b01",
-        "duration_s": 22033,
+        "duration_s": 22034,
         "fw_version": "1.0.3",
         "state": "CONFIRMED",
         "updated_utc": "2026-12-20 16:02:46Z"
@@ -142,7 +218,7 @@
         "chunk_diterima": 1407,
         "chunk_total": 1407,
         "device_id": "g01-b01",
-        "duration_s": 329,
+        "duration_s": 330,
         "fw_version": "1.0.2",
         "state": "CONFIRMED",
         "updated_utc": "2026-12-20 09:48:06Z"
@@ -190,81 +266,37 @@
         "fw_version": "1.0.1",
         "state": "OFFERED",
         "updated_utc": "2026-12-18 12:53:21Z"
-      },
-      {
-        "alasan": "tulis_flash_gagal",
-        "campaign_id": "ota-20261218064946-1.0.1",
-        "chunk_diterima": 0,
-        "chunk_total": 1406,
-        "device_id": "g01-b01",
-        "duration_s": 0,
-        "fw_version": "1.0.1",
-        "state": "FAILED",
-        "updated_utc": "2026-12-18 06:49:46Z"
-      },
-      {
-        "alasan": "",
-        "campaign_id": "ota-t-ota-07",
-        "chunk_diterima": 5,
-        "chunk_total": 5,
-        "device_id": "g01-b01",
-        "duration_s": 0,
-        "fw_version": "1.0.7",
-        "state": "CONFIRMED",
-        "updated_utc": "2026-12-18 04:02:53Z"
-      },
-      {
-        "alasan": "kampanye_dibatalkan",
-        "campaign_id": "ota-t-ota-06",
-        "chunk_diterima": 0,
-        "chunk_total": 0,
-        "device_id": "g01-b01",
-        "duration_s": 0,
-        "fw_version": "1.0.0",
-        "state": "IDLE",
-        "updated_utc": "2026-12-18 04:02:53Z"
-      },
-      {
-        "alasan": "rollback_selesai",
-        "campaign_id": "ota-t-ota-05",
-        "chunk_diterima": 0,
-        "chunk_total": 0,
-        "device_id": "g01-b01",
-        "duration_s": 0,
-        "fw_version": "1.0.0",
-        "state": "CONFIRMED",
-        "updated_utc": "2026-12-18 04:02:53Z"
       }
     ],
     "rollback": 0,
-    "total": 16
+    "total": 20
   },
   "kelatenan_e2e_ms": {
-    "maksimum": 16073.8,
-    "median": 667.4,
-    "min": 0.0,
-    "n": 12312,
-    "p95": 1057.1
+    "maksimum": 30312.2,
+    "median": 653.5,
+    "min": 8.1,
+    "n": 15198,
+    "p95": 1036.7
   },
   "kelatenan_inferensi_us": {
     "maksimum": 2057.0,
-    "median": 310.0,
+    "median": 314.0,
     "min": 303.0,
-    "n": 12326,
-    "p95": 329.0
+    "n": 15254,
+    "p95": 332.0
   },
   "kelatenan_ms": {
     "maksimum": 2.057,
-    "median": 0.31,
+    "median": 0.314,
     "min": 0.303,
-    "n": 12326,
-    "p95": 0.329
+    "n": 15254,
+    "p95": 0.332
   },
   "kesehatan_penerimaan": {
-    "laju_penolakan_persen": 19.52,
-    "pesan_diterima": 17488,
+    "laju_penolakan_persen": 13.87,
+    "pesan_diterima": 26345,
     "pesan_ditolak": 4242,
-    "pesan_duplikat": 23,
+    "pesan_duplikat": 72,
     "rincian_alasan_tolak": {
       "id_tidak_cocok": 1,
       "json_tidak_sah": 1,
@@ -274,189 +306,266 @@
     }
   },
   "ketersediaan_perangkat": {
-    "catatan": "Live physical ESP32-S3 board verified online with dual-slot OTA and SNTP sync.",
-    "jumlah_perangkat_terdaftar": 1
+    "gap_threshold_s": 120.0,
+    "jumlah_perangkat_terdaftar": 1,
+    "offline_episodes_count": 7,
+    "online_sessions_count": 8,
+    "sessions": [
+      {
+        "duration_min": 279.2,
+        "end_utc": "2026-12-18 10:59:25Z",
+        "idx": 1,
+        "label": "S1_12-18_06:20",
+        "messages": 8374,
+        "start_utc": "2026-12-18 06:20:12Z"
+      },
+      {
+        "duration_min": 10.97,
+        "end_utc": "2026-12-18 13:03:54Z",
+        "idx": 2,
+        "label": "S2_12-18_12:52",
+        "messages": 273,
+        "start_utc": "2026-12-18 12:52:57Z"
+      },
+      {
+        "duration_min": 30.01,
+        "end_utc": "2026-12-18 13:38:53Z",
+        "idx": 3,
+        "label": "S3_12-18_13:08",
+        "messages": 892,
+        "start_utc": "2026-12-18 13:08:52Z"
+      },
+      {
+        "duration_min": 38.08,
+        "end_utc": "2026-12-20 10:19:42Z",
+        "idx": 4,
+        "label": "S4_12-20_09:41",
+        "messages": 1128,
+        "start_utc": "2026-12-20 09:41:37Z"
+      },
+      {
+        "duration_min": 2.05,
+        "end_utc": "2026-12-20 15:52:09Z",
+        "idx": 5,
+        "label": "S5_12-20_15:50",
+        "messages": 59,
+        "start_utc": "2026-12-20 15:50:06Z"
+      },
+      {
+        "duration_min": 54.91,
+        "end_utc": "2026-12-20 16:51:12Z",
+        "idx": 6,
+        "label": "S6_12-20_15:56",
+        "messages": 1600,
+        "start_utc": "2026-12-20 15:56:18Z"
+      },
+      {
+        "duration_min": 1.53,
+        "end_utc": "2026-12-21 02:31:47Z",
+        "idx": 7,
+        "label": "S7_12-21_02:30",
+        "messages": 43,
+        "start_utc": "2026-12-21 02:30:15Z"
+      },
+      {
+        "duration_min": 101.54,
+        "end_utc": "2026-12-21 04:23:17Z",
+        "idx": 8,
+        "label": "S8_12-21_02:41",
+        "messages": 2885,
+        "start_utc": "2026-12-21 02:41:45Z"
+      }
+    ],
+    "total_downtime_h": 61.41,
+    "total_downtime_min": 3684.79,
+    "total_online_h": 8.64,
+    "total_online_min": 518.28,
+    "total_span_h": 70.05,
+    "uptime_pct": 12.33,
+    "window_end_utc": "2026-12-21 04:23:17Z",
+    "window_start_utc": "2026-12-18 06:20:12Z"
   },
   "pembandingan_antarperangkat": {
     "jumlah_pembandingan": 0,
-    "status": "Single physical node active (g01-b01); multi-device comparison requires >= 2 active nodes."
+    "jumlah_perangkat_aktif": 1,
+    "status": "[VERIFICATION REQUIRED] Only 1 active physical node (g01-b01) is deployed on tenant g01; non-parametric two-device comparison (Mann-Whitney U / Kolmogorov-Smirnov two-sample) requires >= 2 simultaneous physical nodes running identical firmware."
   },
-  "periode_akhir": "2026-12-21",
+  "periode_akhir": "2026-12-24",
   "periode_awal": "2026-12-01",
   "recent_history": [
     {
-      "confidence_pct": 98.5,
+      "confidence_pct": 53.3,
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
+      "fw_version": "1.0.6",
+      "label_key": "asetaldehida",
+      "latency_ms": 0.33,
+      "latency_us": 325,
+      "mode": "replay",
+      "source": "D2:batch08:row00112",
+      "ts_utc": "2026-12-21 04:23:17Z"
+    },
+    {
+      "confidence_pct": 42.6,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "asetaldehida",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch10:row03252",
+      "ts_utc": "2026-12-21 04:23:15Z"
+    },
+    {
+      "confidence_pct": 43.2,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "asetaldehida",
+      "latency_ms": 0.33,
+      "latency_us": 328,
+      "mode": "replay",
+      "source": "D2:batch10:row03332",
+      "ts_utc": "2026-12-21 04:23:13Z"
+    },
+    {
+      "confidence_pct": 45.4,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "etanol",
+      "latency_ms": 0.33,
+      "latency_us": 326,
+      "mode": "replay",
+      "source": "D2:batch10:row00272",
+      "ts_utc": "2026-12-21 04:23:11Z"
+    },
+    {
+      "confidence_pct": 27.3,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "toluena",
+      "latency_ms": 0.32,
+      "latency_us": 324,
+      "mode": "replay",
+      "source": "D2:batch10:row00329",
+      "ts_utc": "2026-12-21 04:23:09Z"
+    },
+    {
+      "confidence_pct": 96.8,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 325,
+      "mode": "replay",
+      "source": "D2:batch10:row00305",
+      "ts_utc": "2026-12-21 04:23:07Z"
+    },
+    {
+      "confidence_pct": 97.4,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 331,
+      "mode": "replay",
+      "source": "D2:batch10:row03111",
+      "ts_utc": "2026-12-21 04:23:05Z"
+    },
+    {
+      "confidence_pct": 80.7,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 329,
+      "mode": "replay",
+      "source": "D2:batch10:row00279",
+      "ts_utc": "2026-12-21 04:23:03Z"
+    },
+    {
+      "confidence_pct": 95.5,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
       "label_key": "amonia",
       "latency_ms": 0.32,
       "latency_us": 324,
       "mode": "replay",
+      "source": "D2:batch09:row00246",
+      "ts_utc": "2026-12-21 04:23:00Z"
+    },
+    {
+      "confidence_pct": 98.1,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 330,
+      "mode": "replay",
+      "source": "D2:batch10:row02321",
+      "ts_utc": "2026-12-21 04:22:58Z"
+    },
+    {
+      "confidence_pct": 98.5,
+      "device_id": "g01-b01",
+      "fw_version": "1.0.6",
+      "label_key": "amonia",
+      "latency_ms": 0.33,
+      "latency_us": 325,
+      "mode": "replay",
       "source": "D2:batch10:row00401",
-      "ts_utc": "2026-12-20 16:51:12Z"
+      "ts_utc": "2026-12-21 04:22:56Z"
     },
     {
       "confidence_pct": 30.7,
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
+      "fw_version": "1.0.6",
       "label_key": "asetaldehida",
       "latency_ms": 0.33,
       "latency_us": 325,
       "mode": "replay",
       "source": "D2:batch10:row02691",
-      "ts_utc": "2026-12-20 16:51:10Z"
+      "ts_utc": "2026-12-21 04:22:54Z"
     },
     {
       "confidence_pct": 97.2,
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
+      "fw_version": "1.0.6",
       "label_key": "amonia",
-      "latency_ms": 0.32,
-      "latency_us": 324,
+      "latency_ms": 0.33,
+      "latency_us": 331,
       "mode": "replay",
       "source": "D2:batch10:row03153",
-      "ts_utc": "2026-12-20 16:51:08Z"
+      "ts_utc": "2026-12-21 04:22:52Z"
     },
     {
       "confidence_pct": 97.5,
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
+      "fw_version": "1.0.6",
       "label_key": "amonia",
       "latency_ms": 0.33,
-      "latency_us": 328,
+      "latency_us": 325,
       "mode": "replay",
       "source": "D2:batch10:row03219",
-      "ts_utc": "2026-12-20 16:51:06Z"
+      "ts_utc": "2026-12-21 04:22:50Z"
     },
     {
       "confidence_pct": 94.8,
       "device_id": "g01-b01",
-      "fw_version": "1.0.4",
+      "fw_version": "1.0.6",
       "label_key": "amonia",
-      "latency_ms": 0.32,
-      "latency_us": 324,
-      "mode": "replay",
-      "source": "D2:batch09:row00267",
-      "ts_utc": "2026-12-20 16:51:04Z"
-    },
-    {
-      "confidence_pct": 31.6,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "asetaldehida",
-      "latency_ms": 0.33,
-      "latency_us": 329,
-      "mode": "replay",
-      "source": "D2:batch10:row02257",
-      "ts_utc": "2026-12-20 16:51:02Z"
-    },
-    {
-      "confidence_pct": 43.2,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "aseton",
-      "latency_ms": 0.32,
-      "latency_us": 324,
-      "mode": "replay",
-      "source": "D2:batch10:row02217",
-      "ts_utc": "2026-12-20 16:51:00Z"
-    },
-    {
-      "confidence_pct": 29.0,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "toluena",
-      "latency_ms": 0.32,
-      "latency_us": 324,
-      "mode": "replay",
-      "source": "D2:batch10:row00337",
-      "ts_utc": "2026-12-20 16:50:58Z"
-    },
-    {
-      "confidence_pct": 95.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "amonia",
-      "latency_ms": 0.33,
-      "latency_us": 328,
-      "mode": "replay",
-      "source": "D2:batch09:row00189",
-      "ts_utc": "2026-12-20 16:50:56Z"
-    },
-    {
-      "confidence_pct": 55.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "asetaldehida",
       "latency_ms": 0.33,
       "latency_us": 325,
       "mode": "replay",
-      "source": "D2:batch10:row01095",
-      "ts_utc": "2026-12-20 16:50:54Z"
-    },
-    {
-      "confidence_pct": 70.3,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etilena",
-      "latency_ms": 0.32,
-      "latency_us": 324,
-      "mode": "replay",
-      "source": "D2:batch10:row01313",
-      "ts_utc": "2026-12-20 16:50:52Z"
-    },
-    {
-      "confidence_pct": 83.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etilena",
-      "latency_ms": 0.32,
-      "latency_us": 324,
-      "mode": "replay",
-      "source": "D2:batch10:row01269",
-      "ts_utc": "2026-12-20 16:50:50Z"
-    },
-    {
-      "confidence_pct": 98.3,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etilena",
-      "latency_ms": 0.34,
-      "latency_us": 336,
-      "mode": "replay",
-      "source": "D2:batch10:row01015",
-      "ts_utc": "2026-12-20 16:50:48Z"
-    },
-    {
-      "confidence_pct": 53.8,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etilena",
-      "latency_ms": 0.34,
-      "latency_us": 338,
-      "mode": "replay",
-      "source": "D2:batch10:row01303",
-      "ts_utc": "2026-12-20 16:50:46Z"
-    },
-    {
-      "confidence_pct": 42.5,
-      "device_id": "g01-b01",
-      "fw_version": "1.0.4",
-      "label_key": "etilena",
-      "latency_ms": 0.33,
-      "latency_us": 331,
-      "mode": "replay",
-      "source": "D2:batch10:row00227",
-      "ts_utc": "2026-12-20 16:50:44Z"
+      "source": "D2:batch09:row00267",
+      "ts_utc": "2026-12-21 04:22:48Z"
     }
   ],
   "sebaran_hasil_inferensi": {
-    "Acetaldehyde": 2827,
-    "Acetone": 1465,
-    "Ammonia": 1250,
-    "Ethanol": 2258,
-    "Ethylene": 1629,
-    "Toluene": 2897
+    "Acetaldehyde": 3494,
+    "Acetone": 1806,
+    "Ammonia": 1557,
+    "Ethanol": 2814,
+    "Ethylene": 2023,
+    "Toluene": 3560
   },
-  "versi_pembangkit": "1.1.0"
+  "versi_pembangkit": "1.2.0"
 }

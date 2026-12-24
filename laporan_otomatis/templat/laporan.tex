@@ -2,43 +2,74 @@
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{mathptmx}
-\usepackage[scaled=0.90]{helvet}
-\usepackage{courier}
+\renewcommand{\familydefault}{\rmdefault}
 \usepackage[a4paper,margin=1.9cm]{geometry}
-\usepackage{amsmath,graphicx,booktabs,tabularx,array}
+\usepackage{amsmath,graphicx,booktabs,tabularx,array,url}
 \usepackage[hidelinks]{hyperref}
+\urlstyle{rm}
 
 \IfFileExists{nilai.tex}{\input{nilai}}{\input{templat/nilai_contoh}}
 
 \title{\textbf{ESP32-S3 TinyML Gas Sensor Platform}\\
-\large Automated Telemetry, 6-Gas Classification \& OTA Operations Report}
-\author{TinyML Edge \& Cloud Platform --- Tenant \texttt{g01} (Dataset D2 Drift $\cdot$ Model \texttt{P2-D2-v1})}
+\large Automated Statistical Telemetry, Availability, 6-Gas Classification \& OTA Operations Report}
+\author{TinyML Edge \& Cloud Platform --- Tenant g01 (Dataset D2 Drift $\cdot$ Model P2-D2-v1)}
 \date{Reporting Period: \periodeAwal{} to \periodeAkhir{}}
 
 \begin{document}
 \maketitle
 
-\section*{Executive Metadata \& Integrity Digest}
+\section*{Executive Metadata \& Reproducibility Digest}
 \begin{small}
-\begin{tabularx}{\textwidth}{@{}p{5.6cm}X@{}}
+\begin{tabularx}{\textwidth}{@{}p{5.8cm}X@{}}
 \toprule
 \textbf{Reporting Window (UTC)} & \periodeAwal{} through \periodeAkhir{} \\
 \textbf{Report Generated At} & \waktuBangkit{} \\
-\textbf{Pipeline Generator Version} & \versiPembangkit{} (\texttt{gnuplot} + \texttt{pdflatex -no-shell-escape}) \\
+\textbf{Pipeline Generator Version} & \versiPembangkit{} (gnuplot + pdflatex -no-shell-escape) \\
 \textbf{Registered Edge Nodes} & \jumlahPerangkat{} \\
-\textbf{Valid Telemetry Records Included} & \barisDipakai{} (\texttt{synthetic = false}, \texttt{out\_of\_range = false}) \\
+\textbf{Valid Telemetry Records Included} & \barisDipakai{} (synthetic = false, out\_of\_range = false) \\
 \textbf{Excluded Telemetry Records} & \barisDikecualikan{} (synthetic test vectors and/or out-of-range readings) \\
-\textbf{\texttt{stat.json} SHA-256 Digest} & \texttt{\footnotesize \hashStat{}} \\
+\textbf{stat.json SHA-256 Digest} & {\footnotesize \hashStat{}} \\
 \bottomrule
 \end{tabularx}
 \end{small}
 
-\section{Registered Edge Devices \& Firmware Status (D1 \& D2)}
-Table~\ref{tab:devices} summarizes the live connection state, active dual-slot partition (\texttt{A}/\texttt{B}), and running firmware version reported by each edge device over MQTT (\texttt{state/online} with Last Will \& Testament).
+\section{Group 1 --- Ingestion Health, Dead Letter Queue \& Alarms (D5 \& D6)}
+During this reporting window, the Rust ingestion backend accepted \textbf{\pesanDiterima{}} valid MQTT messages, quarantined \textbf{\pesanDitolak{}} malformed or unauthorized messages into the Dead Letter Queue (dead\_letters), and deduplicated \textbf{\pesanDuplikat{}} replayed QoS~1 messages via database uniqueness constraints (\emph{UNIQUE (device\_id, msg\_id)}), yielding an overall rejection rate of \textbf{\lajuPenolakan{}\%}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Registered ESP32-S3 Edge Devices and Active Firmware Telemetry.}
+  \caption{Dead Letter Queue (DLQ) Rejection Reasons Breakdown.}
+  \label{tab:dlq}
+  \footnotesize
+  \begin{tabular}{@{}lr@{}}
+    \toprule
+    \textbf{Schema / Validation Rejection Reason} & \textbf{Rejected Count} \\
+    \midrule
+    \tabelDlq
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Active and Historical Platform Alarms (events\_alarm).}
+  \label{tab:alarms}
+  \footnotesize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
+    \toprule
+    \textbf{Timestamp (UTC)} & \textbf{Device} & \textbf{Severity} & \textbf{Alarm Type} & \textbf{Trigger / Threshold} \\
+    \midrule
+    \tabelAlarm
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\section{Group 2 --- Device Availability \& Firmware Telemetry (D1 \& D2)}
+Across an observation span of \textbf{\availSpanHours{}~hours}, registered edge node(s) accumulated \textbf{\availOnlineMin{}~minutes} (\textbf{\availOnlineHours{}~hours}) of active telemetry across \textbf{\availSessionsCount{}} continuous online sessions (inter-message gap threshold $120$~s), corresponding to a duty-cycle availability of \textbf{\availUptimePct{}\%} with \textbf{\availOfflineCount{}} scheduled power-off / reboot intervals totaling \textbf{\availDowntimeHours{}~hours}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Registered ESP32-S3 Edge Devices and Active Dual-Slot Firmware Telemetry.}
   \label{tab:devices}
   \footnotesize
   \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllllll@{}}
@@ -50,8 +81,31 @@ Table~\ref{tab:devices} summarizes the live connection state, active dual-slot p
   \end{tabular*}
 \end{table}
 
-\section{6-Gas Channel Classification Breakdown (Dataset D2)}
-The ESP32-S3 executes an \texttt{int8}-quantized softmax classifier (\texttt{P2-D2-v1}, 128 sensor-array features across 6 target gases). Table~\ref{tab:gas} and Figure~\ref{fig:gas} detail the detection share, mean winning confidence, mean class probability across all valid inferences, and per-class inference latency for each gas channel.
+\begin{table}[htbp]
+  \centering
+  \caption{Recent Continuous Online Telemetry Sessions (Gap Threshold = 120~s).}
+  \label{tab:sessions}
+  \footnotesize
+  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllrr@{}}
+    \toprule
+    \textbf{Session} & \textbf{Start (UTC)} & \textbf{End (UTC)} & \textbf{Duration (min)} & \textbf{Valid Inferences} \\
+    \midrule
+    \tabelSesi
+    \bottomrule
+  \end{tabular*}
+\end{table}
+
+\IfFileExists{gbr/ketersediaan.pdf}{%
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.76\textwidth]{gbr/ketersediaan.pdf}
+  \caption[Continuous Online Session Durations]{Continuous online telemetry session durations compared against the 30-minute endurance target I2 (dat/ketersediaan.dat).}
+  \label{fig:avail}
+\end{figure}
+}{}
+
+\section{Group 3 --- 6-Gas Channel Classification Breakdown (Dataset D2)}
+The ESP32-S3 executes an int8-quantized Multinomial Logistic Regression softmax classifier (P2-D2-v1, 128 sensor-array features across 6 target gases). Table~\ref{tab:gas} and Figure~\ref{fig:gas} detail the detection share, mean winning confidence, mean class probability across all valid inferences, and per-class inference latency.
 
 \begin{table}[htbp]
   \centering
@@ -71,54 +125,37 @@ The ESP32-S3 executes an \texttt{int8}-quantized softmax classifier (\texttt{P2-
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.80\textwidth]{gbr/gas_distribution.pdf}
-  \caption[6-Gas Channel Distribution]{Detection share, mean winning confidence, and mean class probability across all 6 target gases (\texttt{dat/gas\_distribution.dat}).}
+  \caption[6-Gas Channel Distribution]{Detection share, mean winning confidence, and mean class probability across all 6 target gases with grayscale-safe fill patterns (dat/gas\_distribution.dat).}
   \label{fig:gas}
 \end{figure}
 }{}
 
-\section{Inference \& End-to-End Latency Performance (D3)}
-Across \barisDipakai{} valid hardware inferences, on-device ESP32-S3 TinyML execution achieved a minimum of \textbf{\latensiMinUs{}~$\mu$s}, median of \textbf{\latensiMedian{}~ms} (\textbf{\latensiMedianUs{}~$\mu$s}), 95th percentile (P95) of \textbf{\latensiPsembilanlima{}~ms} (\textbf{\latensiPsembilanlimaUs{}~$\mu$s}), and maximum of \textbf{\latensiMaks{}~ms} (\textbf{\latensiMaksUs{}~$\mu$s}). For SNTP-synchronized messages (\texttt{ts\_sync = true}), end-to-end broker-to-database ingestion latency recorded a median of \textbf{\latensiEtwoEMedian{}~ms} and P95 of \textbf{\latensiEtwoEPsembilanlima{}~ms} (maximum \latensiEtwoEMaks{}~ms).
+\section{Group 4 --- End-to-End \& On-Device Inference Latency Performance (D3)}
+For SNTP-synchronized messages ($n = \latensiEtwoEN{}$, ts\_sync = true), end-to-end device-to-database ingestion latency recorded a minimum of \textbf{\latensiEtwoEMin{}~ms}, median of \textbf{\latensiEtwoEMedian{}~ms}, 95th percentile (P95) of \textbf{\latensiEtwoEPsembilanlima{}~ms}, and maximum of \textbf{\latensiEtwoEMaks{}~ms}. On-device ESP32-S3 TinyML int8 execution achieved a minimum of \textbf{\latensiMinUs{}~$\mu$s}, median of \textbf{\latensiMedian{}~ms} (\textbf{\latensiMedianUs{}~$\mu$s}), P95 of \textbf{\latensiPsembilanlima{}~ms} (\textbf{\latensiPsembilanlimaUs{}~$\mu$s}), and maximum of \textbf{\latensiMaks{}~ms} (\textbf{\latensiMaksUs{}~$\mu$s}).
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.76\textwidth]{gbr/latensi_cdf.pdf}
-  \caption[On-Device Inference Latency CDF]{Empirical cumulative distribution function (CDF) of on-device ESP32-S3 TinyML inference latency in microseconds (\texttt{dat/latensi\_cdf.dat}).}
+  \caption[End-to-End Ingestion Latency CDF]{Empirical cumulative distribution function (CDF) of end-to-end device-to-database latency in milliseconds (dat/latensi\_cdf.dat).}
   \label{fig:latcdf}
 \end{figure}
 
-\section{Ingestion Health, Dead Letter Queue \& Alarms (D5 \& D6)}
-During this reporting window, the Rust ingestion backend accepted \textbf{\pesanDiterima{}} valid MQTT messages, quarantined \textbf{\pesanDitolak{}} malformed or unauthorized messages into the Dead Letter Queue (\texttt{dead\_letters}), and deduplicated \textbf{\pesanDuplikat{}} replayed messages via database uniqueness constraints (\texttt{UNIQUE (device\_id, msg\_id)}), yielding an overall rejection rate of \textbf{\lajuPenolakan{}\%}.
+\section{Group 5 --- Over-the-Air (OTA) Firmware Campaigns \& State Durations (D4)}
+A total of \textbf{\kampanyeOtaTotal{}} chunked MQTT OTA campaigns were tracked in ota\_campaigns: \textbf{\kampanyeOtaBerhasil{}} reached CONFIRMED (verified post-reboot self-test on dual-slot partition), \textbf{\kampanyeOtaRollback{}} triggered automatic rollback (ROLLED\_BACK), and \textbf{\kampanyeOtaGagal{}} terminated in FAILED.
 
 \begin{table}[htbp]
   \centering
-  \caption{Dead Letter Queue (DLQ) Rejection Reasons Breakdown.}
-  \label{tab:dlq}
+  \caption{Average Campaign Elapsed Duration Grouped by Terminal / Active OTA State.}
+  \label{tab:otastate}
   \footnotesize
-  \begin{tabular}{@{}lr@{}}
+  \begin{tabular}{@{}lrrr@{}}
     \toprule
-    \textbf{Schema / Validation Rejection Reason} & \textbf{Rejected Count} \\
+    \textbf{OTA Campaign State} & \textbf{Campaign Count} & \textbf{Mean Elapsed (s)} & \textbf{Max Elapsed (s)} \\
     \midrule
-    \tabelDlq
+    \tabelOtaState
     \bottomrule
   \end{tabular}
 \end{table}
-
-\begin{table}[htbp]
-  \centering
-  \caption{Active and Historical Platform Alarms (\texttt{events\_alarm}).}
-  \label{tab:alarms}
-  \footnotesize
-  \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllll@{}}
-    \toprule
-    \textbf{Timestamp (UTC)} & \textbf{Device} & \textbf{Severity} & \textbf{Alarm Type} & \textbf{Trigger / Threshold} \\
-    \midrule
-    \tabelAlarm
-    \bottomrule
-  \end{tabular*}
-\end{table}
-
-\section{Over-the-Air (OTA) Firmware Campaigns (D4)}
-A total of \textbf{\kampanyeOtaTotal{}} chunked MQTT OTA campaigns were tracked in \texttt{ota\_campaigns}: \textbf{\kampanyeOtaBerhasil{}} reached \texttt{CONFIRMED} (verified post-reboot self-test on dual-slot partition), \textbf{\kampanyeOtaRollback{}} triggered automatic rollback (\texttt{ROLLED\_BACK}), and \textbf{\kampanyeOtaGagal{}} terminated in \texttt{FAILED}.
 
 \begin{table}[htbp]
   \centering
@@ -137,19 +174,22 @@ A total of \textbf{\kampanyeOtaTotal{}} chunked MQTT OTA campaigns were tracked 
 \IfFileExists{gbr/ota_timeline.pdf}{%
 \begin{figure}[!htbp]
   \centering
-  \includegraphics[width=0.72\textwidth]{gbr/ota_timeline.pdf}
-  \caption[OTA State Transition Timeline]{OTA campaign state transition verification timeline (\texttt{dat/ota\_timeline.dat}).}
+  \includegraphics[width=0.74\textwidth]{gbr/ota_timeline.pdf}
+  \caption[OTA State Transition Timeline]{OTA campaign state transition verification timeline with grayscale-safe fill patterns (dat/ota\_timeline.dat).}
   \label{fig:otatimeline}
 \end{figure}
 }{}
 
+\section{Group 6 --- Inter-Device Non-Parametric Comparison}
+\noindent\textbf{Status:} \statusAntarPerangkat{}
+
 \clearpage
-\section{Recent Database Telemetry History Log}
-Table~\ref{tab:history} presents the latest 15 validated inference records stored in PostgreSQL (\texttt{telemetry\_inference}), mirroring the live \emph{Database Telemetry History Log} on the web dashboard.
+\section*{Appendix --- Latest 15 Validated Database Telemetry Records}
+Table~\ref{tab:history} presents the latest 15 validated inference records stored in PostgreSQL (telemetry\_inference), mirroring the live \emph{Database Telemetry History Log} on the web dashboard.
 
 \begin{table}[!htbp]
   \centering
-  \caption{Latest 15 Validated Inference Records from \texttt{telemetry\_inference}.}
+  \caption{Latest 15 Validated Inference Records from telemetry\_inference.}
   \label{tab:history}
   \scriptsize
   \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lllllll@{}}

@@ -201,11 +201,34 @@ fn main() -> anyhow::Result<()> {
     let lwt_bytes: &'static [u8] = Box::leak(serde_json::to_vec(&lwt_struct)?.into_boxed_slice());
     let lwt_topic_static: &'static str = Box::leak(topic_state.clone().into_boxed_str());
 
+    // Resolusi kredensial MQTT tanpa hardcode di image OTA publik (Bagian 16.4 & 17.1):
+    // Jika dibangun lokal dengan `.env`, sinkronkan ke NVS; jika image OTA bersih
+    // (`SKIP_EMBED_CREDENTIALS=1`), muat kredensial dari partisi NVS.
+    if !MQTT_USER.is_empty() && !MQTT_PASS.is_empty() {
+        let _ = wifi_config::save_mqtt(&nvs, MQTT_USER, MQTT_PASS);
+    }
+    let (nvs_mqtt_user, nvs_mqtt_pass) = wifi_config::get_saved_mqtt(&nvs);
+    let resolved_mqtt_user: &'static str = if !MQTT_USER.is_empty() {
+        MQTT_USER
+    } else if let Some(u) = nvs_mqtt_user {
+        Box::leak(u.into_boxed_str())
+    } else {
+        DEVICE_ID
+    };
+    let resolved_mqtt_pass: &'static str = if !MQTT_PASS.is_empty() {
+        MQTT_PASS
+    } else if let Some(p) = nvs_mqtt_pass {
+        Box::leak(p.into_boxed_str())
+    } else {
+        warn!("Kredensial MQTT belum tersedia di NVS maupun env build.");
+        ""
+    };
+
     let (mut client, mut conn) = jaringan::buat_klien_mqtt(
         MQTT_URL,
         DEVICE_ID,
-        MQTT_USER,
-        MQTT_PASS,
+        resolved_mqtt_user,
+        resolved_mqtt_pass,
         lwt_topic_static,
         lwt_bytes,
     )?;

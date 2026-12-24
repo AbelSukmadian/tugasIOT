@@ -14,7 +14,7 @@ python3 tools/agregasi.py --awal "$AWAL" --akhir "$AKHIR" --keluar dat/
 python3 tools/statistik.py --masukan dat/ --keluar hasil/stat.json
 sha256sum hasil/stat.json > hasil/stat.json.sha256
 
-for gp in gnuplot/latensi_cdf.gp gnuplot/gas_distribution.gp gnuplot/ota_timeline.gp gnuplot/skor_per_lipatan.gp; do
+for gp in gnuplot/latensi_cdf.gp gnuplot/ketersediaan.gp gnuplot/gas_distribution.gp gnuplot/ota_timeline.gp gnuplot/skor_per_lipatan.gp; do
     if [ -f "$gp" ]; then
         gnuplot "$gp"
     fi

@@ -1,4 +1,4 @@
-"""Stage 3 Automated Report: Statistical Summary Generation -> hasil/stat.json."""
+"""Stage 3 Automated Report: Statistical Summary Generation -> hasil/stat.json (All 6 Groups of Tabel 12.1)."""
 
 from __future__ import annotations
 
@@ -45,12 +45,14 @@ def main() -> None:
     infer_us = [float(x) for x in raw.get("infer_lat_us_sorted", [])]
     infer_ms = [x / 1000.0 for x in infer_us]
     e2e_ms = [float(x) for x in raw.get("e2e_lat_ms_sorted", [])]
+    avail = raw.get("availability", {})
+    n_dev = int(raw["jumlah_perangkat"])
 
     stat = {
-        "versi_pembangkit": "1.1.0",
+        "versi_pembangkit": "1.2.0",
         "periode_awal": raw["periode_awal"],
         "periode_akhir": raw["periode_akhir"],
-        "jumlah_perangkat": int(raw["jumlah_perangkat"]),
+        "jumlah_perangkat": n_dev,
         "devices": raw.get("devices", []),
         "baris_dipakai": int(raw["baris_dipakai"]),
         "baris_dikecualikan": int(raw["baris_dikecualikan"]),
@@ -62,8 +64,19 @@ def main() -> None:
             "rincian_alasan_tolak": raw["dlq_alasan"],
         },
         "ketersediaan_perangkat": {
-            "jumlah_perangkat_terdaftar": int(raw["jumlah_perangkat"]),
-            "catatan": "Live physical ESP32-S3 board verified online with dual-slot OTA and SNTP sync.",
+            "jumlah_perangkat_terdaftar": n_dev,
+            "window_start_utc": avail.get("window_start_utc", "--"),
+            "window_end_utc": avail.get("window_end_utc", "--"),
+            "total_span_h": avail.get("total_span_h", 0.0),
+            "gap_threshold_s": avail.get("gap_threshold_s", 120.0),
+            "online_sessions_count": avail.get("online_sessions_count", 0),
+            "total_online_min": avail.get("total_online_min", 0.0),
+            "total_online_h": avail.get("total_online_h", 0.0),
+            "uptime_pct": avail.get("uptime_pct", 0.0),
+            "offline_episodes_count": avail.get("offline_episodes_count", 0),
+            "total_downtime_min": avail.get("total_downtime_min", 0.0),
+            "total_downtime_h": avail.get("total_downtime_h", 0.0),
+            "sessions": avail.get("sessions", []),
         },
         "sebaran_hasil_inferensi": raw["sebaran_label"],
         "gas_breakdown": raw.get("gas_breakdown", []),
@@ -75,12 +88,18 @@ def main() -> None:
             "berhasil": int(raw["ota_berhasil"]),
             "rollback": int(raw["ota_rollback"]),
             "gagal": int(raw["ota_gagal"]),
+            "durasi_per_state": raw.get("ota_state_durations", []),
             "riwayat": raw.get("ota_campaigns", []),
         },
         "recent_history": raw.get("recent_history", []),
         "alarms": raw.get("alarms", []),
         "pembandingan_antarperangkat": {
-            "status": "Single physical node active (g01-b01); multi-device comparison requires >= 2 active nodes.",
+            "status": (
+                "[VERIFICATION REQUIRED] Only 1 active physical node (g01-b01) is deployed on tenant g01; "
+                "non-parametric two-device comparison (Mann-Whitney U / Kolmogorov-Smirnov two-sample) "
+                "requires >= 2 simultaneous physical nodes running identical firmware."
+            ),
+            "jumlah_perangkat_aktif": n_dev,
             "jumlah_pembandingan": 0,
         },
     }

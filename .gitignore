@@ -1,9 +1,12 @@
 /.vscode
 /.embuild
 /target
-/Cargo.lock
 /.env
 /.venv
 /data/raw/
-/firmware_v1.*.bin
+/firmware_v*.bin
 !/firmware_v1.0.8.bin
+/firmware.bin
+/ota_v2.bin
+__pycache__/
+*.pyc

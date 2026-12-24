@@ -217,7 +217,7 @@
 
 Laporan ini membahas perancangan, implementasi backend Rust, integrasi model TinyML, hasil pengujian, serta analisis statistik pada sisi \textbf{Cloud Platform (Kelas 5C)} dalam sistem Internet of Things (IoT) untuk gas sensor inference berbasis dataset \textbf{UCI D2 -- Gas Sensor Array Drift Dataset at Different Concentrations} \cite{uci_d2,vergara2012,rodriguez2014}. Sistem ini dikembangkan oleh \textbf{Kelompok 16 (Kelas 5C)} bersama pasangan lintas kelas \textbf{Kelompok 17 (Kelas 5A)} yang menangani sisi edge ESP32-S3 pada tenant \code{g01} dan perangkat \code{g01-b01} (rilis firmware terbaru v1.0.8, model \code{P2-D2-v1} berbasis int8 768 byte, indikator LED RGB WS2812B, dan dual-slot OTA).
 
-Seluruh layanan Cloud Platform dipasang di Azure VM Ubuntu Linux (\code{iotrust.duckdns.org}) di balik Nginx dengan TLS Let's Encrypt. Komponen utamanya meliputi Eclipse Mosquitto MQTT broker yang diamankan memakai Access Control List (ACL) dan Last Will and Testament (LWT), layanan data ingestion Rust Axum dengan formal JSON Schema validation, karantina pesan rusak ke dead-letter queue (DLQ), deduplication QoS 1 langsung di PostgreSQL (\code{UNIQUE(device_id,msg_id)}), serta auto-resubscribe saat koneksi \code{ConnAck} pulih. Di sisi operasional, tersedia web dashboard bergaya Light Glassmorphism dengan panel Gas Channels (6), grafik dual-mode (Overall dan Per-Gas), Database Telemetry History Log, indikator D1--D6, chunked MQTT OTA server, serta automated English PDF report pipeline v1.1.0 memakai gnuplot dan \LaTeX{} tanpa shell-escape.
+Seluruh layanan Cloud Platform dipasang di Azure VM Ubuntu Linux (\code{iotrust.duckdns.org}) di balik Nginx dengan TLS Let's Encrypt. Komponen utamanya meliputi Eclipse Mosquitto MQTT broker yang diamankan memakai Access Control List (ACL) dan Last Will and Testament (LWT), layanan data ingestion Rust Axum dengan formal JSON Schema validation, karantina pesan rusak ke dead-letter queue (DLQ), deduplication QoS 1 langsung di PostgreSQL (\code{UNIQUE(device_id,msg_id)}), serta auto-resubscribe saat koneksi \code{ConnAck} pulih. Di sisi operasional, tersedia web dashboard bergaya Light Glassmorphism dengan panel Gas Channels (6), grafik dual-mode (Overall dan Per-Gas), Database Telemetry History Log, indikator D1--D6, chunked MQTT OTA server, serta automated English PDF report pipeline v1.2.0 (seluruh 6 kelompok Tabel 12.1 dalam tipografi seragam Times New Roman) memakai gnuplot dan \LaTeX{} tanpa shell-escape.
 
 Pada periode audit utama 2026-12-01 hingga 2026-12-21, platform menerima \textbf{17.488 pesan}, menyaring \textbf{12.326 baris data nyata} (\textbf{12 baris synthetic} dikecualikan), dan membuang \textbf{23 duplicate}. Ketersediaan perangkat mencatat \textbf{6 sesi online} (total 415,21 menit; proporsi uptime \textbf{11,83\%} pada rentang pengamatan 58,52 jam) dan \textbf{5 episode offline} (total downtime 3.095,79 menit). Pengukuran mencatat on-device inference latency \textbf{median 310~$\mu$s} (\textbf{p95 329~$\mu$s}) dan end-to-end latency \textbf{median 667,4~ms} (\textbf{p95 1.057,1~ms}, $n=12.312$). Sebanyak \textbf{16 OTA campaign} tercatat pada periode audit tersebut (diikuti tiga OTA fisik tambahan v1.0.5--v1.0.7 hingga total 26.345 pesan diterima dengan \textbf{0 DLQ} pasca-perbaikan \code{ota/ack}). Keterbatasan cakupan (pembandingan antarperangkat yang baru melibatkan 1 physical node, dua skenario gangguan tambahan pada I6, flash fisik rollback, serta konfigurasi non-TLS port 1883) didokumentasikan secara terbuka bersama analisis block-bootstrap dan saran penyelesaiannya.
 
@@ -255,7 +255,7 @@ Mengacu pada Bagian 1.2 dan Bagian 11--12 Panduan Penugasan, target pengerjaan K
   \item Membangun layanan data ingestion berbasis Rust Axum yang menerapkan formal schema validation (V1--V8), memisahkan payload rusak ke dead-letter queue (\code{dead_letters}), dan menegakkan QoS 1 deduplication langsung di PostgreSQL.
   \item Merancang database schema PostgreSQL terindeks yang menyimpan metadata filter (\code{schema_version}, \code{mode}, \code{synthetic}) serta memisahkan tabel telemetry, 3-state device status, alarm, dan riwayat OTA.
   \item Menyediakan web dashboard operasional yang memenuhi indikator D1--D6, lengkap dengan panel Gas Channels (6), grafik dual-mode (Overall vs Per-Gas), Database Telemetry History Log, OTA server, dan firmware registry.
-  \item Membangun automated PDF report pipeline satu perintah (v1.1.0) berbasis gnuplot dan \LaTeX{} yang tahan terhadap template injection (\code{-no-shell-escape}), reproducible, serta menyajikan statistik wajib Tabel 12.1 dan uji statistik beserta batasan asumsinya secara jujur.
+  \item Membangun automated PDF report pipeline satu perintah (v1.2.0, 6 kelompok Tabel 12.1) berbasis gnuplot (grayscale-safe patterns) dan \LaTeX{} Times New Roman yang tahan terhadap template injection (\code{-no-shell-escape}), reproducible, serta menyajikan statistik wajib dan uji statistik beserta batasan asumsinya secara jujur.
 \end{enumerate}
 
 \subsection{Ruang Lingkup dan Kolaborasi Lintas Kelas}
@@ -334,7 +334,7 @@ Perlu dicatat secara transparan bahwa enkripsi TLS Let's Encrypt saat ini aktif 
       D1--D6 + History + OTA}};
 
     \node[okbox, text width=3.3cm, below=1.05cm of nginx] (pdf) {%
-      \textbf{PDF Engine v1.1.0}\\
+      \textbf{PDF Engine v1.2.0}\\
       {\scriptsize Aggregation $\rightarrow$ Statistics\\
       gnuplot 6.0 + \LaTeX{}\\
       (-no-shell-escape)}};
@@ -378,11 +378,11 @@ Perlu dicatat secara transparan bahwa enkripsi TLS Let's Encrypt saat ini aktif 
     Cloud Host & Azure VM (\code{iotrust.duckdns.org}) & Ubuntu Linux (6.17.0-1022-azure), dijalankan sebagai systemd service produksi. \\
     Web Proxy \& TLS & Nginx + Certbot & HTTPS reverse proxy (:443) ke Rust backend (:8080) dengan SSL Let's Encrypt. \\
     MQTT Broker & Eclipse Mosquitto & Port 1883 (non-TLS), \code{allow_anonymous false}, akun \code{g01-b01} \& \code{backend_5c}, topic ACL. \\
-    Backend \& Ingestion & Rust (rustc 1.98.1) & axum 0.7, sqlx 0.7, rumqttc 0.24, tokio 1, serde\_json 1.0 (1.188 baris kode). \\
+    Backend \& Ingestion & Rust (rustc 1.98.1) & axum 0.7, sqlx 0.7, rumqttc 0.24, tokio 1, serde\_json 1.0 (terkunci di \code{platform/ingestion/Cargo.toml} \& \code{Cargo.lock}). \\
     Database & PostgreSQL & 10 formal relational tables dengan unique constraint \& composite index. \\
     Web Dashboard & HTML5 + JS + Chart.js & Tema Light Glassmorphism: 6-Gas Channels, dual-mode chart, History Log, D1--D6. \\
     OTA Server & Rust API + Python Module & Endpoint \code{POST /api/ota/upload} terintegrasi dengan modul OTA dispatcher. \\
-    Report Pipeline & Generator v1.1.0 & Python (psycopg2, scipy 1.18.1), gnuplot 6.0, pdfTeX 3.141592653 (TeX Live 2023/Debian). \\
+    Report Pipeline & Generator v1.2.0 & Python (\code{requirements.txt}, psycopg2, scipy 1.18.1), gnuplot 6.0 (grayscale patterns), pdfTeX (TeX Live 2023, Times New Roman). \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -528,7 +528,7 @@ DETAIL SAMPEL #10619 (Batch 10, Baris 309, Konsentrasi 600.0 ppmv):
 
 \FloatBarrier
 \section{Implementasi Backend Rust, 6-Gas Dashboard, dan Report Pipeline}
-Bagian ini membedah implementasi inti layanan ingestion Rust Axum Kelas 5C, pembaruan antarmuka 6-gas dashboard, serta automated PDF report engine v1.1.0.
+Bagian ini membedah implementasi inti layanan ingestion Rust Axum Kelas 5C, pembaruan antarmuka 6-gas dashboard, serta automated PDF report engine v1.2.0.
 
 \subsection{Formal Schema Loading (DeclaredSchema::load)}
 Sesuai Bagian 11.2 Panduan, validasi payload tidak boleh ditulis secara ad hoc di dalam kode. Saat service menyala, fungsi \code{DeclaredSchema::load()} membaca definisi formal JSON Schema v1.0 untuk memuat batas ukuran payload (4.096 byte), versi schema aktif (1.0), daftar required field umum dan spesifik subtopic, serta definisi mandiri untuk \code{ota_ack} (Kode~\ref{lst:schema}).
@@ -760,12 +760,12 @@ fn valid_iso_date(s: &str) -> bool {
 }
 \end{lstlisting}
 
-\subsection{Pembaruan 6-Gas Web Dashboard, PostgreSQL Schema, ACL, dan PDF Pipeline v1.1.0}
-Pada pengembangan terbaru (commit \code{ec939907}), lapisan antarmuka dan pelaporan otomatis mengalami tiga peningkatan utama:
+\subsection{Pembaruan 6-Gas Web Dashboard, PostgreSQL Schema, ACL, dan PDF Pipeline v1.2.0}
+Pada pengembangan terbaru (commit \code{ec939907} dan penyempurnaan M8), lapisan antarmuka dan pelaporan otomatis mengalami tiga peningkatan utama:
 \begin{itemize}[noitemsep]
   \item \textbf{Light Glassmorphism Web Dashboard}: Melakukan parallel polling tiap 5 detik ke 6 REST API endpoint (\code{/api/v1/ingestion/stats}, \code{devices}, \code{telemetry}, \code{ota/campaigns}, \code{alarms}, \code{dead-letters}). Fitur barunya mencakup: (1) panel \textbf{Gas Channels (6)} berisi real-time probability cards, rumus kimia, status DETECTED/Standby, persentase hits, serta click-to-filter untuk Ethanol, Ethylene, Ammonia, Acetaldehyde, Acetone, dan Toluene; (2) \textbf{Dual-Mode Chart} (Overall vs Per-Gas) pada D3 dengan rentang 1 Hour hingga 30 Days; dan (3) \textbf{Database Telemetry History Log} dengan filter gas, instant search, opsi 25--200 Rows, serta hover tooltip rincian 6 probabilitas.
   \item \textbf{PostgreSQL Schema \& Mosquitto ACL}: Database memisahkan 10 tabel dengan 4 index utama (\code{idx_ti_device_ts}, \code{idx_ti_filter_report}, \code{idx_dl_ts}, \code{idx_ota_log_campaign}). Pada konfigurasi Mosquitto ACL, akun \code{g01-b01} hanya mendapat izin write ke telemetry/\#, event/\#, state/\#, \code{ota/status}, dan \code{ota/ack}, serta read-only pada \code{ota/offer}, \code{ota/chunk}, dan \code{config/wifi}; izin write topik OTA hanya diberikan ke \code{backend_5c} \cite{mosquitto,mqtt5}.
-  \item \textbf{Automated English PDF Pipeline v1.1.0}: Pipeline pelaporan satu perintah membangkitkan laporan operasional 4 halaman berbahasa Inggris yang memuat 6-gas breakdown lengkap, dual latency metrics, ringkasan DLQ/alarm, riwayat OTA, serta 15 baris telemetry terbaru. Rantai eksekusinya yang terisolasi tanpa shell-escape dirangkum pada Gambar~\ref{gbr:flow_pdf} \cite{gnuplot}.
+  \item \textbf{Automated English PDF Pipeline v1.2.0}: Pipeline pelaporan satu perintah membangkitkan laporan operasional berbahasa Inggris dalam tipografi seragam Times New Roman yang mencakup seluruh \textbf{6 kelompok wajib Tabel 12.1}: ingestion health \& DLQ, device availability (uptime \%, sesi online, dan grafik \code{ketersediaan.pdf}), 6-gas distribution (grayscale-safe patterns), end-to-end latency CDF (\code{ms}) sekaligus on-device latency ($\mu$s), riwayat dan rata-rata durasi state OTA, status inter-device comparison (\code{[VERIFICATION REQUIRED]}), serta 15 baris telemetry terbaru. Rantai eksekusinya yang terisolasi tanpa shell-escape dirangkum pada Gambar~\ref{gbr:flow_pdf} \cite{gnuplot}.
 \end{itemize}
 
 \begin{figure}[htbp]
@@ -789,13 +789,13 @@ Pada pengembangan terbaru (commit \code{ec939907}), lapisan antarmuka dan pelapo
     \draw[flowarrow] (tex) -- (out);
   \end{tikzpicture}%
   }
-  \caption[Flowchart automated PDF report pipeline v1.1.0]{Flowchart automated PDF report pipeline v1.1.0 yang menerapkan sanitasi anti template injection dan reproducibility digest SHA-256.}
+  \caption[Flowchart automated PDF report pipeline v1.2.0]{Flowchart automated PDF report pipeline v1.2.0 (6 kelompok Tabel 12.1, Times New Roman) yang menerapkan sanitasi anti template injection dan reproducibility digest SHA-256.}
   \label{gbr:flow_pdf}
 \end{figure}
 
 \FloatBarrier
 \section{Hasil Testing, Statistik Wajib (Tabel 12.1), dan Analisis Menyeluruh}
-Audit lengkap dijalankan terhadap production database dan report pipeline v1.1.0 untuk periode 2026-12-01 hingga 2026-12-21, dengan reproducibility digest SHA-256 statistik terverifikasi \sha{5467806ea1adf386}{7ff9e682ba3a4631}{ff2b85e77937a935}{4f6107345f4263cf}. Seluruh enam kelompok statistik wajib Tabel 12.1 Panduan disajikan secara berurutan di bawah ini (dengan pemisahan tegas antara hasil statistik deskriptif, komponen yang belum terpenuhi karena 1 perangkat, dan analisis inferensial tambahan berbasis block bootstrap).
+Audit utama dijalankan terhadap production database untuk periode 2026-12-01 hingga 2026-12-21 (snapshot 12.326 data nyata saat rilis v1.0.4), kemudian diperbarui melalui automated report pipeline \textbf{v1.2.0} (seluruh 6 kelompok Tabel 12.1, 15.254 data nyata hingga 2026-12-21/24) dengan reproducibility digest SHA-256 statistik \sha{c7e2e0049af7a455}{4bbe98b72704b08d}{44027fbc52f4c3b5}{e0a257596b3b5308} (uji 2$\times$ run CLI 2026-12-01..21) dan \sha{e734cea9b12ba954}{9405fc92ced9bf1d}{00c90e9c624405da}{7d231e9ae41a2ae2} (arsip API \code{laporan_20261224.pdf}, 2026-12-01..24). Seluruh enam kelompok statistik wajib Tabel 12.1 Panduan disajikan secara berurutan di bawah ini (dengan pemisahan tegas antara hasil statistik deskriptif, komponen yang belum terpenuhi karena 1 perangkat, dan analisis inferensial tambahan berbasis block bootstrap).
 
 \subsection{Kelompok 1: Ingestion Health dan Bukti Perbaikan ota/ack}
 Selama periode audit tersebut, platform memproses pesan pada 15 hourly buckets (Tabel~\ref{tbl:penerimaan_jam} dan Gambar~\ref{gbr:penerimaan}) dengan total \textbf{17.488 pesan accepted}, \textbf{4.242 rejected ke \code{dead_letters}}, dan \textbf{23 duplicate dibuang} (aggregate rejection rate \textbf{19,52\%}).
@@ -874,6 +874,8 @@ Secara keseluruhan tercatat \textbf{6 sesi online} dengan total waktu aktif \tex
   \caption[Diagram batang durasi 6 sesi online perangkat g01-b01]{Diagram batang durasi 6 sesi online perangkat \code{g01-b01} dibandingkan ambang uji kontinu I2 ($\ge 30$ menit). Sumber data: \code{dokumen laporan/dat/ketersediaan.dat}; skrip: \code{dokumen laporan/gnuplot/ketersediaan.gp}.}
   \label{gbr:ketersediaan}
 \end{figure}
+
+\textbf{Rekonsiliasi Numerik Pesan Terbit vs Tersimpan Sesi I2 (\code{kontrak/berita_acara_integrasi_M8.md})}: Untuk menjawab audit kehilangan pesan secara kuantitatif tanpa estimasi, pencacah monotonik \code{msg_id} per siklus boot pada perangkat \code{g01-b01} dibandingkan langsung terhadap seluruh baris unik yang masuk ke PostgreSQL: (a) pada sesi kontinu pasca-OTA \code{v1.0.6} (53,05 menit, \code{max_seq = 1.607}), tersimpan \textbf{1.549} \code{telemetry/inference} + \textbf{54} \code{telemetry/health} + \textbf{1} \code{state/online} + \textbf{3} \code{ota/status} = \textbf{1.607/1.607 pesan (100,00\%, selisih 0)}; (b) pada sesi endurance awal \code{v1.0.0} (279,20 menit, \code{max_seq = 8.658}), tersimpan \textbf{8.655/8.658 pesan (99,97\%)} (8.374 inference + 279 health + 2 boot/status; 3 pesan hilang sesaat ketika RSSI Wi-Fi berfluktuasi sebelum deteksi putus koneksi); dan (c) secara kumulatif hingga 2026-12-21 tercatat \textbf{15.254 baris unik} \code{telemetry_inference} non-sintetis, \textbf{522 baris} \code{telemetry_health}, serta \textbf{72 duplikat QoS~1} yang diserap bersih oleh \code{ON CONFLICT DO NOTHING} (paritas replay 100 vektor fisik di \code{hasil/replay_hasil.csv}: \textbf{99/100} identik dengan Python float32).
 
 \subsection{Kelompok 3 \& 4: Sebaran 6 Gas dan End-to-End Latency}
 Dari 12.338 baris di tabel \code{telemetry_inference}, query agregasi menyaring tepat \textbf{12.326 baris nyata} (\code{synthetic=FALSE}, \code{di_luar_rentang=FALSE}) dan mengeluarkan \textbf{12 baris synthetic}. Performa tiap kanal gas terangkum pada Tabel~\ref{tbl:gas_breakdown} dan Gambar~\ref{gbr:gas_dist}. Ammonia ($\text{NH}_3$, winning confidence \textbf{95,24\%}) dan Acetone (\textbf{88,19\%}) memiliki margin klasifikasi paling tegas, sedangkan Acetaldehyde (\textbf{51,08\%}) dan Toluene (\textbf{54,43\%}) mencatat confidence lebih moderat akibat tumpang tindih respons sensor saat sensor drift. On-device latency ESP32-S3 sangat stabil di seluruh kelas ($0{,}315$--$0{,}317$~ms; median \textbf{310~$\mu$s}, p95 \textbf{329~$\mu$s}, maksimum \textbf{2,057~ms}).
@@ -1016,8 +1018,8 @@ Hasil pengujian infrastruktur utama terverifikasi pada host produksi (bukti term
   \item \textbf{QoS 1 Deduplication (T-MQTT-04)}: Pada sesi yang sengaja diputus, terkirim 15 publikasi (10 unik + 5 duplicate); PostgreSQL menyimpan tepat \textbf{10 baris unik} dan mencatat \textbf{+5 duplicate}.
   \item \textbf{Mosquitto ACL Check}: Akun perangkat \code{g01-b01} mencoba publish ke \code{iot5/g01/g01-b01/ota/offer}; subscriber \code{backend_5c} menerima \textbf{0 byte} karena diblokir ACL.
   \item \textbf{Broker Restart Resilience (Bagian I6)}: Eksekusi \code{sudo systemctl restart mosquitto} selesai dalam 0,67 detik; \code{ConnAck} auto-resubscribe memulihkan penerimaan probe QoS 1 dalam \textbf{3,94 detik} dengan \textbf{0 data loss}. Dua skenario gangguan lain pada I6 (putus jaringan tengah sesi dan pemadaman paksa papan) dicatat terbuka pada Bagian 7.
-  \item \textbf{Reproducibility Check 2$\times$ Run (T-REP-01..03)}: Dua eksekusi berurutan pipeline laporan menghasilkan SHA-256 output statistik \textbf{100\% identik} (\sha{5467806ea1adf386}{7ff9e682ba3a4631}{ff2b85e77937a935}{4f6107345f4263cf}); perbedaan digest PDF semata berasal dari timestamp generasi.
-  \item \textbf{Template Injection \& Credential Scan (T-SEC-01..04)}: Uji sanitasi menetralkan payload \LaTeX{} (\textbackslash write18) dan shell (\$(rm -rf /)), kompilasi berjalan memakai \code{-no-shell-escape} dan \code{timeout 120}, dan scan 1.509 tracked git files mencatat \textbf{0 active credential}.
+  \item \textbf{Reproducibility Check 2$\times$ Run (T-REP-01..03)}: Dua eksekusi berurutan pipeline laporan v1.2.0 untuk periode 2026-12-01..21 menghasilkan SHA-256 output statistik \textbf{100\% identik} (\sha{c7e2e0049af7a455}{4bbe98b72704b08d}{44027fbc52f4c3b5}{e0a257596b3b5308}); arsip API terbaru (\code{laporan_20261224.pdf}, 2026-12-01..24) memuat digest \sha{e734cea9b12ba954}{9405fc92ced9bf1d}{00c90e9c624405da}{7d231e9ae41a2ae2}. Perbedaan digest PDF semata berasal dari timestamp generasi.
+  \item \textbf{Template Injection \& Credential Scan (T-SEC-01..04)}: Uji sanitasi menetralkan payload \LaTeX{} (\textbackslash write18) dan shell (\$(rm -rf /)), kompilasi berjalan memakai \code{-no-shell-escape} dan \code{timeout 120}, dan scan 1.574 tracked git files (termasuk public OTA binary \code{firmware_v1.0.8.bin} pasca-migrasi kredensial MQTT ke NVS dan rotasi sandi \code{g01-b01} 2026-12-25) mencatat \textbf{0 active credential}.
 \end{itemize}
 
 \clearpage
@@ -1037,7 +1039,8 @@ Tabel~\ref{tbl:trace_5c} memetakan setiap angka dan grafik laporan ini ke berkas
     Ingestion Health (Tabel~\ref{tbl:penerimaan_jam}, Gambar~\ref{gbr:penerimaan}) & \code{hasil/penghitung_penerimaan.csv}, \code{hasil/surat_mati_contoh.csv}, \code{dokumen laporan/dat/penerimaan.dat}, \code{dokumen laporan/gnuplot/penerimaan.gp} & 17.488 accepted, 4.242 DLQ, 23 dup, 5 uji DLQ \\
     Ketersediaan (Tabel~\ref{tbl:ketersediaan}, Gambar~\ref{gbr:ketersediaan}) & \code{hasil/ketersediaan_dan_ota_5c.json}, \code{dokumen laporan/dat/ketersediaan.dat}, \code{dokumen laporan/gnuplot/ketersediaan.gp} & Uptime 11,83\%, 6 sesi online, 5 episode offline \\
     6-Gas \& Dual Latency (Tabel~\ref{tbl:gas_breakdown}, Gambar~\ref{gbr:gas_dist}--\ref{gbr:latensicdf}) & \code{laporan_otomatis/hasil/stat.json}, \code{dokumen laporan/dat/gas_distribution.dat}, \code{dokumen laporan/dat/latensi_cdf.dat}, \code{dokumen laporan/gnuplot/*.gp} & 12.326 data nyata, 12 synthetic tersaring, ECDF \\
-    Rekap OTA (Tabel~\ref{tbl:ota_campaigns}--\ref{tbl:ota_state_dur}, Gambar~\ref{gbr:otatimeline}) & \code{hasil/registri_firmware.csv}, \code{hasil/ketersediaan_dan_ota_5c.json}, \code{dokumen laporan/dat/ota_timeline.dat}, \code{dokumen laporan/gnuplot/ota_timeline.gp} & 16 campaign, rata-rata durasi per state OTA \\
+    Rekap OTA (Tabel~\ref{tbl:ota_campaigns}--\ref{tbl:ota_state_dur}, Gambar~\ref{gbr:otatimeline}) & \code{hasil/registri_firmware.csv}, \code{hasil/firmware_sha256.txt}, \code{hasil/ketersediaan_dan_ota_5c.json}, \code{dokumen laporan/dat/ota_timeline.dat} & 16 campaign, SHA-256 v1.0.1--v1.0.8, durasi state OTA \\
+    Berita Acara M8 \& Replay Parity & \code{kontrak/berita_acara_integrasi_M8.md}, \code{hasil/replay_hasil.csv} & Rekonsiliasi I2 (1.607/1.607), 99/100 paritas fisik \\
     Uji Statistik Block Bootstrap (Tabel~\ref{tbl:uji_stat}) & \code{hasil/uji_statistik_5c.json} & Lag-1 ACF, KW $\varepsilon^2$ CI, MW $U$ CI $\Delta$Med \& CI $r$, Chi-Sq \\
     Deduplication, ACL, I6, \& Security & \code{hasil/bukti_dedup.log}, \code{hasil/bukti_ketahanan_I6.log}, \code{hasil/bukti_scan_kredensial.log} & +5 dup, 0 B ACL block, 3,94 s recovery, 0 cred \\
     \bottomrule
@@ -1078,19 +1081,19 @@ T-STA-02 & Angka di PDF cocok dengan file \code{.dat} \& SQL query & \code{dokum
 T-STA-03 & Uji tambahan melaporkan $H_0/H_1$, asumsi ACF, block CI $r$ & \code{hasil/uji_statistik_5c.json} & LULUS \\
 T-REP-01 & Automated report pipeline berjalan 1 perintah & \code{laporan_otomatis/jalankan.sh} & LULUS \\
 T-REP-02 & 2$\times$ run menghasilkan SHA-256 \code{stat.json} identik & \code{laporan_otomatis/hasil/stat.json.sha256} & LULUS \\
-T-REP-03 & Halaman metadata memuat periode, versi 1.1.0, row count, hash & \code{laporan_otomatis/hasil/laporan_20261220.pdf} & LULUS \\
+T-REP-03 & Halaman metadata memuat periode, versi 1.2.0 (6 kelompok), hash & \code{laporan_otomatis/hasil/laporan_20261224.pdf} & LULUS \\
 T-SEC-01 & Karakter khusus \LaTeX{} pada payload berhasil dinetralkan & \code{laporan_otomatis/tools/bangkit_nilai.py} & LULUS \\
 T-SEC-02 & Pola shell command tidak dieksekusi & \code{laporan_otomatis/tools/bangkit_nilai.py} & LULUS \\
 T-SEC-03 & \code{pdflatex} berjalan memakai \code{-no-shell-escape} \& \code{timeout 120} & \code{laporan_otomatis/jalankan.sh} & LULUS \\
-T-SEC-04 & Scan 1.509 git files bebas credential + Mosquitto ACL aktif & \code{hasil/bukti_scan_kredensial.log} & LULUS \\
+T-SEC-04 & Scan 1.574 git files + \code{firmware_v1.0.8.bin} bebas credential & \code{hasil/bukti_scan_kredensial.log} & LULUS \\
 \midrule
 \multicolumn{4}{@{}l}{\textbf{Integration Test Bersama Kelas 5C (Kel. 16) \& Kelas 5A (Kel. 17) (Tabel C.3)}} \\
-I1 & Cross-check MQTT/OTA Contract v1.0 & \code{kontrak/kontrak_*_v1.0.md} & LULUS \\
-I2 & Continuous telemetry 279,2 mnt \& 54,9 mnt ($>30$ mnt, 0 DLQ) & \code{hasil/ketersediaan_dan_ota_5c.json} & LULUS \\
-I3 & Physical OTA sukses (v1.0.2--v1.0.7 \code{CONFIRMED}, 0 DLQ) & \code{hasil/registri_firmware.csv}, DB & LULUS \\
-I4 & Failed + \code{ROLLED_BACK} (simulasi FSM tercatat; fisik belum) & \code{hasil/ota_status_T-OTA-04..05.log} & \textbf{SEBAGIAN} \\
-I5 & Automated PDF report v1.1.0 atas data nyata; 12 synthetic tersaring & \code{laporan_otomatis/hasil/laporan_20261220.pdf} & LULUS \\
-I6 & Broker restart pulih 3,94~s (0 loss); putus jaringan \& cabut daya belum & \code{hasil/bukti_ketahanan_I6.log} & \textbf{SEBAGIAN} \\
+I1 & Cross-check MQTT/OTA Contract v1.0 & \code{kontrak/kontrak_*_v1.0.md}, \code{berita_acara_integrasi_M8.md} & LULUS \\
+I2 & Continuous telemetry 279,2 mnt \& 53,1 mnt (1.607/1.607 = 100\%) & \code{kontrak/berita_acara_integrasi_M8.md}, \code{replay_hasil.csv} & LULUS \\
+I3 & Physical OTA sukses (v1.0.2--v1.0.7 \code{CONFIRMED}, 0 DLQ) & \code{hasil/registri_firmware.csv}, \code{hasil/firmware_sha256.txt} & LULUS \\
+I4 & Failed + \code{ROLLED_BACK} (simulasi FSM tercatat; fisik belum) & \code{hasil/ota_status_T-OTA-04..05.log}, \code{berita_acara_integrasi_M8.md} & \textbf{SEBAGIAN} \\
+I5 & Automated PDF report v1.2.0 (6 kelompok, Times New Roman) & \code{laporan_otomatis/hasil/laporan_20261224.pdf} & LULUS \\
+I6 & Broker restart pulih 3,94~s (0 loss); putus jaringan \& cabut daya belum & \code{hasil/bukti_ketahanan_I6.log}, \code{berita_acara_integrasi_M8.md} & \textbf{SEBAGIAN} \\
 \bottomrule
 \end{longtable}
 }
@@ -1111,13 +1114,13 @@ Mengacu pada Bagian 17.5 dan Lampiran F.1 Panduan Penugasan, kami anggota \textb
 \begin{enumerate}[noitemsep]
   \item \textbf{Pembagian kerja sebenarnya}:
   \begin{itemize}[noitemsep]
-    \item \textbf{Abel Nailah Sukmadian (2042241068)}: Setup server Azure VM (\code{iotrust.duckdns.org}), konfigurasi Mosquitto + ACL, implementasi Rust Axum ingestion service (validasi V1--V8, patch \code{ota/ack}, \code{ConnAck} auto-resubscribe), PostgreSQL schema + deduplication, chunked MQTT OTA server, Light Glassmorphism 6-Gas \& History Log dashboard (D1--D6), serta automated English PDF report pipeline v1.1.0 (gnuplot + \LaTeX{}).
+    \item \textbf{Abel Nailah Sukmadian (2042241068)}: Setup server Azure VM (\code{iotrust.duckdns.org}), konfigurasi Mosquitto + ACL, implementasi Rust Axum ingestion service (validasi V1--V8, patch \code{ota/ack}, \code{ConnAck} auto-resubscribe), PostgreSQL schema + deduplication, chunked MQTT OTA server, Light Glassmorphism 6-Gas \& History Log dashboard (D1--D6), serta automated English PDF report pipeline v1.2.0 (6 kelompok Tabel 12.1, Times New Roman, gnuplot + \LaTeX{}).
     \item \textbf{Sukma Alfa Rizqi (2042241067)}: Verifikasi MQTT/OTA Contract v1.0 bersama Kelompok 17 (Kelas 5A), eksekusi DLQ validation test (T-ING-01..05), QoS 1 deduplication test (T-MQTT-04), audit konsistensi uji statistik dan metrik laporan akhir, serta penyusunan dokumentasi teknis Kelas 5C.
   \end{itemize}
   \item \textbf{Traceability angka}: Seluruh metrik kinerja, rekap ketersediaan, rekap durasi state OTA, dan hasil block-bootstrap pada laporan ini bersumber dari output pengujian nyata di database PostgreSQL dan berkas bukti yang dipetakan pada Tabel~\ref{tbl:trace_5c}, bukan dari perkiraan atau screenshot dashboard.
   \item \textbf{Daftar pekerjaan yang belum selesai}: Komponen pembandingan antarperangkat pada \code{T-STA-01} belum dapat dijalankan karena baru 1 physical node; verifikasi flash fisik rollback (\code{I4}) serta dua skenario gangguan tambahan pada \code{I6} (putus jaringan tengah sesi dan pemadaman paksa papan) berstatus \textbf{SEBAGIAN}.
   \item \textbf{Daftar pernyataan bertanda [PERLU VERIFIKASI]}: (a) Pembandingan distribusi hasil antarperangkat pada firmware sama karena baru tersedia 1 perangkat fisik (\code{g01-b01}); (b) verifikasi rollback biner \code{-failtest} pada flash fisik (\code{I4}); (c) catatan waktu recovery dan pesan hilang untuk putus jaringan tengah sesi dan pemadaman paksa papan pada \code{I6}; serta (d) aktivasi TLS transport pada broker Mosquitto port 8883.
-  \item \textbf{Keamanan credential}: Source code dan arsip laporan ini bebas dari password, token, maupun private key aktif (0 temuan dari 1.509 tracked git files). Akun MQTT lama (\code{esp32_device}) yang sempat masuk pada commit awal (\code{f77d5b2}) telah dicabut permanen pada 2026-12-16, diganti akun terpisah (\code{g01-b01} dan \code{backend_5c}) ber-ACL Mosquitto, serta dicatat terbuka pada dokumentasi repositori.
+  \item \textbf{Keamanan credential}: Source code, berkas biner publik \code{firmware_v1.0.8.bin}, dan arsip laporan ini bebas dari password, token, maupun private key aktif (0 temuan dari 1.574 tracked git files). Akun MQTT lama (\code{esp32_device}) yang sempat masuk pada commit awal (\code{f77d5b2}) telah dicabut permanen pada 2026-12-16 dan diganti akun terpisah (\code{g01-b01} dan \code{backend_5c}) ber-ACL Mosquitto; selanjutnya pada 2026-12-25 kata sandi \code{g01-b01} kembali dirotasi bersamaan dengan migrasi penyimpanan kredensial MQTT ke NVS dan flag build \code{SKIP_EMBED_CREDENTIALS=1}, sebagaimana dicatat terbuka pada \code{README.md} dan \code{kontrak/berita_acara_integrasi_M8.md}.
 \end{enumerate}
 
 \vspace{0.7cm}
@@ -1169,7 +1172,7 @@ Sesuai ketentuan Format F3 (Bagian 2.1 Panduan), screenshot di bawah ini ditempa
 \begin{figure}[H]
   \centering
   \framedss{0.82\textwidth}{tangkapan_dasbor/ss4_verifikasi_pipeline_db.png}
-  \caption[Screenshot verifikasi terminal di Azure VM]{Output verifikasi langsung pada host Azure VM (20 Desember 2026): sanitasi T-SEC-01 \& T-SEC-02, reproducibility T-REP-02 (2$\times$ SHA-256 statistik identik, v1.1.0, $n=12.326$), patch \code{ota/ack} (0 DLQ), Mosquitto ACL block (0 byte), broker recovery I6 (3,94~s, 0 loss), scan 1.509 git files T-SEC-04, serta QoS 1 deduplication T-MQTT-04.}
+  \caption[Screenshot verifikasi terminal di Azure VM]{Output verifikasi langsung pada host Azure VM (20 Desember 2026): sanitasi T-SEC-01 \& T-SEC-02, reproducibility T-REP-02 (2$\times$ SHA-256 statistik identik pada audit awal v1.1.0, $n=12.326$), patch \code{ota/ack} (0 DLQ), Mosquitto ACL block (0 byte), broker recovery I6 (3,94~s, 0 loss), scan git files T-SEC-04 (saat audit awal 1.509; pemindaian terbaru 1.574 berkas = 0 temuan), serta QoS 1 deduplication T-MQTT-04.}
   \label{gbr:ss4}
 \end{figure}
 

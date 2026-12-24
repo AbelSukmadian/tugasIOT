@@ -13,6 +13,8 @@ use std::thread;
 const NVS_NAMESPACE: &str = "wifi_cfg";
 const KEY_SSID: &str = "ssid";
 const KEY_PASS: &str = "pass";
+const KEY_MQTT_USER: &str = "mqtt_user";
+const KEY_MQTT_PASS: &str = "mqtt_pass";
 
 const AP_SSID: &str = "ESP32-Setup";
 
@@ -55,6 +57,50 @@ pub fn save_wifi(
     Ok(())
 }
 
+/// Baca kredensial MQTT (username & password) dari partisi NVS.
+pub fn get_saved_mqtt(
+    nvs_partition: &EspDefaultNvsPartition,
+) -> (Option<String>, Option<String>) {
+    let nvs = match EspNvs::new(nvs_partition.clone(), NVS_NAMESPACE, true) {
+        Ok(nvs) => nvs,
+        Err(e) => {
+            warn!("Gagal membuka NVS namespace '{}': {:?}", NVS_NAMESPACE, e);
+            return (None, None);
+        }
+    };
+
+    let mut user_buf = [0u8; 64];
+    let mut pass_buf = [0u8; 96];
+
+    let user = match nvs.get_str(KEY_MQTT_USER, &mut user_buf) {
+        Ok(Some(s)) if !s.trim().is_empty() => Some(s.to_string()),
+        _ => None,
+    };
+    let pass = match nvs.get_str(KEY_MQTT_PASS, &mut pass_buf) {
+        Ok(Some(s)) if !s.is_empty() => Some(s.to_string()),
+        _ => None,
+    };
+
+    (user, pass)
+}
+
+/// Simpan kredensial MQTT (username & password) ke partisi NVS.
+pub fn save_mqtt(
+    nvs_partition: &EspDefaultNvsPartition,
+    user: &str,
+    pass: &str,
+) -> anyhow::Result<()> {
+    let nvs = EspNvs::new(nvs_partition.clone(), NVS_NAMESPACE, true)?;
+    if !user.trim().is_empty() {
+        nvs.set_str(KEY_MQTT_USER, user.trim())?;
+    }
+    if !pass.is_empty() {
+        nvs.set_str(KEY_MQTT_PASS, pass)?;
+    }
+    info!("MQTT credentials berhasil disinkronkan ke NVS (user='{}')", user.trim());
+    Ok(())
+}
+
 /// Simple URL percent-decoder untuk form data (application/x-www-form-urlencoded)
 fn url_decode(input: &str) -> String {
     let mut result = String::with_capacity(input.len());
@@ -81,10 +127,14 @@ fn url_decode(input: &str) -> String {
     result
 }
 
-/// Parse `ssid=...&pass=...` dari body POST
-fn parse_form_body(body: &str) -> (Option<String>, Option<String>) {
+/// Parse `ssid=...&pass=...&mqtt_user=...&mqtt_pass=...` dari body POST
+fn parse_form_body(
+    body: &str,
+) -> (Option<String>, Option<String>, Option<String>, Option<String>) {
     let mut ssid = None;
     let mut pass = None;
+    let mut mqtt_user = None;
+    let mut mqtt_pass = None;
 
     for pair in body.split('&') {
         let mut parts = pair.splitn(2, '=');
@@ -93,10 +143,12 @@ fn parse_form_body(body: &str) -> (Option<String>, Option<String>) {
         match key {
             "ssid" => ssid = Some(url_decode(val)),
             "pass" => pass = Some(url_decode(val)),
+            "mqtt_user" => mqtt_user = Some(url_decode(val)),
+            "mqtt_pass" => mqtt_pass = Some(url_decode(val)),
             _ => {}
         }
     }
-    (ssid, pass)
+    (ssid, pass, mqtt_user, mqtt_pass)
 }
 
 /// HTML UI untuk captive portal
@@ -185,8 +237,16 @@ fn portal_html() -> &'static str {
         <input type="text" id="ssid" name="ssid" required placeholder="Contoh: MyHomeWiFi" autofocus>
       </div>
       <div class="form-group">
-        <label for="pass">Kata Sandi (Password)</label>
+        <label for="pass">Kata Sandi WiFi (Password)</label>
         <input type="password" id="pass" name="pass" placeholder="Biarkan kosong jika tanpa password">
+      </div>
+      <div class="form-group">
+        <label for="mqtt_user">MQTT Username (Opsional)</label>
+        <input type="text" id="mqtt_user" name="mqtt_user" placeholder="Contoh: g01-b01">
+      </div>
+      <div class="form-group">
+        <label for="mqtt_pass">MQTT Password (Opsional)</label>
+        <input type="password" id="mqtt_pass" name="mqtt_pass" placeholder="Kosongkan jika sudah ada di NVS">
       </div>
       <button type="submit">Simpan &amp; Hubungkan</button>
     </form>
@@ -406,12 +466,18 @@ pub fn start_captive_portal(
         }
 
         let body_str = String::from_utf8_lossy(&body_buf[..total_read]);
-        let (ssid_opt, pass_opt) = parse_form_body(&body_str);
+        let (ssid_opt, pass_opt, mqtt_user_opt, mqtt_pass_opt) = parse_form_body(&body_str);
 
         match ssid_opt {
             Some(ref ssid) if !ssid.trim().is_empty() => {
                 let pass = pass_opt.unwrap_or_default();
                 info!("Menerima konfigurasi WiFi baru dari portal: SSID='{}'", ssid);
+
+                if let (Some(mu), Some(mp)) = (mqtt_user_opt, mqtt_pass_opt) {
+                    if !mu.trim().is_empty() || !mp.is_empty() {
+                        let _ = save_mqtt(&nvs_clone, &mu, &mp);
+                    }
+                }
 
                 let resp_html = success_html(ssid);
                 let headers = [
