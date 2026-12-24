@@ -333,7 +333,7 @@ cd ~/laporan_otomatis && set -a && source /home/iotRust/tinyml-backend/.env && s
 
 # 3. Render grafik gnuplot (grayscale-safe) & kompilasi dokumen laporan akademik 5A & 5C
 cd "dokumen laporan"
-for gp in gnuplot/gas_distribution.gp gnuplot/ketersediaan.gp gnuplot/latensi_cdf.gp gnuplot/ota_timeline.gp gnuplot/penerimaan.gp gnuplot/sebaran_label.gp gnuplot/skor_per_lipatan.gp; do gnuplot "$gp"; done
+for gp in gnuplot/gas_distribution.gp gnuplot/ketersediaan.gp gnuplot/latensi_cdf.gp gnuplot/ota_timeline.gp gnuplot/penerimaan.gp gnuplot/skor_per_lipatan.gp; do gnuplot "$gp"; done
 pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && bibtex LAPORAN_IOT_5A && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex
 pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && bibtex LAPORAN_IOT_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex
 ```
