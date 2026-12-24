@@ -1,0 +1,5 @@
+# Preserve exact byte digests for frozen hash-verified artifacts
+hasil/manifes_uji_D2.json -text
+hasil/manifes_uji_D2.json.sha256 text eol=lf
+hasil/model_rs.sha256 text eol=lf
+*.sh text eol=lf

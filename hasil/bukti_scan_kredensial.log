@@ -1,7 +1,7 @@
 === BUKTI PEMINDAIAN KREDENSIAL (T-SEC-04) ===
-Waktu UTC       : 2026-12-24T21:01:26Z
-Total file git  : 1574 berkas terlacak (termasuk firmware_v1.0.8.bin)
+Waktu UTC       : 2026-12-24T21:18:48Z
+Total file git  : 1562 berkas terlacak (termasuk firmware_v1.0.8.bin; 13 biner lama pra-refactor dihapus dari pelacakan Git)
 Temuan rahasia  : 0
 Catatan mbedTLS : String konstanta header PEM pada libmbedcrypto ESP-IDF (tanpa isi kunci) bukan kredensial.
 Rotasi terakhir : 2026-12-16 (cabut esp32_device) & 2026-12-25 (rotasi g01-b01 + migrasi NVS)
-STATUS T-SEC-04 : LULUS (0 kredensial aktif ditemukan pada berkas terlacak & binary OTA publik)
+STATUS T-SEC-04 : LULUS (0 kredensial aktif maupun lama ditemukan pada seluruh berkas terlacak & binary OTA publik)

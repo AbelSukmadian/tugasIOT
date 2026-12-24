@@ -5,7 +5,7 @@
 **Tanggal Pelaksanaan Integrasi**: 18 Desember 2026 s.d. 21 Desember 2026 (Sinkronisasi Akhir: 25 Desember 2026)  
 **Versi Kontrak Berlaku**: Kontrak MQTT v1.0 & Kontrak OTA v1.0 (dibekukan pada M2: `2026-12-16`, `schema_version = "1.0"`)  
 **Identitas Tenant & Perangkat Uji**: `tenant = "g01"`, `device_id = "g01-b01"` (ESP32-S3-WROOM-1 N16, 16 MB Flash, 512 KB SRAM)  
-**Dataset & Model Aktif**: UCI D2 — *Gas Sensor Array Drift Dataset at Different Concentrations* (`13.910` baris, `128` fitur, `6` kelas gas), Model `P2-D2-v1` (*Multinomial Logistic Regression* L2 terkuantisasi simetris `int8`, SHA-256 `src/model.rs`: `027be986bb33cc5269c0d233a6158b1f4f944be5c795452e7e021b07ef325bc4`)
+**Dataset & Model Aktif**: UCI D2 — *Gas Sensor Array Drift Dataset at Different Concentrations* (`13.910` baris, `128` fitur, `6` kelas gas), Model `P2-D2-v1` (*Multinomial Logistic Regression* L2 terkuantisasi simetris `int8`, SHA-256 `src/model.rs`: `9f31c5c666b2bc6c1a05d47733b2ffb9798f48df1c4ee57c64037b51035e0b76`)
 
 ---
 
@@ -57,14 +57,14 @@ Firmware `g01-b01` membangkitkan `msg_id` dengan satu pencacah monotonik per sik
    - Rincian pesan tersimpan di PostgreSQL: **`1.549` baris** `telemetry/inference` + **`54` baris** `telemetry/health` + **`1` pesan** `state/online` (`alasan="boot"`) + **`3` pesan** transisi `ota/status` (`SELF_TEST`, `CONFIRMED`, `IDLE`) = **`1.607` pesan** (**selisih = `0` pesan**, tingkat rekonsiliasi **`100,00%`**).
 2. **Sesi Endurance Awal `v1.0.0` (`2026-12-18T06:20:12Z` s.d. `10:59:25Z`, durasi `279,20` menit / `4,65` jam)**:
    - Nomor urut `msg_id` tertinggi (`max_seq`): **`8.658` pesan**.
-   - Rincian pesan tersimpan: **`8.374` baris** `telemetry/inference` + **`279` baris** `telemetry/health` + **`2` pesan** awal (`state/online` + `ota/status`) = **`8.655` pesan** (**selisih = `3` pesan** atau `0,035%`, terjadi saat fluktuasi RSSI Wi-Fi sesaat sebelum *socket keepalive* mendeteksi putus koneksi).
+   - Rincian pesan tersimpan di PostgreSQL: **`8.374` baris** `telemetry/inference` + **`280` baris** `telemetry/health` + **`2` baris** `ota/status` (`IDLE` & `FAILED`) + **`1` pesan** `state/online` (`alasan="boot"`) = **`8.657` pesan** (**selisih = `1` pesan** atau `0,012%`, terjadi saat fluktuasi RSSI Wi-Fi sesaat).
 3. **Akumulasi Total Jendela Integrasi (`2026-12-18` s.d. `2026-12-21`)**:
    - Total pesan MQTT valid diterima (`ingestion_counters.diterima`): **`26.345` pesan**.
    - Baris unik `telemetry_inference` non-sintetis tersimpan: **`15.254` baris** (`COUNT(*) = COUNT(DISTINCT msg_id) = 15.254`, `12` baris sintetis/uji dikecualikan dari statistik).
    - Baris unik `telemetry_health` non-sintetis tersimpan: **`522` baris**.
    - Duplikat transmisi ulang QoS 1 yang diserap idempoten (`ON CONFLICT DO NOTHING`): **`72` pesan** (`0` baris ganda masuk ke tabel telemetri).
    - Pesan uji negatif/cacat skema yang masuk ke `dead_letters`: **`4.242` pesan**.
-   - Verifikasi paritas *replay* fisik ESP32-S3 (`hasil/replay_hasil.csv`, `100` vektor acuan unik D2): **`99/100` cocok identik** dengan model acuan Python `float32` (`selisih_skor_maks <= 0,05`) dan **`68/100` cocok** dengan label *ground truth* kimia D2 Batch 8–10 (konsisten dengan Macro-F1 uji drift `0,6253`).
+   - Verifikasi paritas *replay* fisik ESP32-S3 (`hasil/replay_hasil.csv`, `100` vektor acuan unik D2): **`99/100` cocok identik** dengan model acuan Python `float32` (`selisih_skor_maks <= 0,05`) dan **`68/100` cocok** dengan label *ground truth* kimia D2 Batch 8–10 (konsisten dengan Macro-F1 uji beku B8–B10 **`0,6729`**).
 
 ---
 

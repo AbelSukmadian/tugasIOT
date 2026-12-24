@@ -10,7 +10,7 @@ set boxwidth 0.72
 set xlabel "Online Telemetry Session (g01-b01, UTC)"
 set ylabel "Continuous Session Duration (minutes)"
 set yrange [0:315]
-set xtics rotate by -15 font "Nimbus Roman,8.5"
+set xtics noenhanced rotate by -15 font "Nimbus Roman,8.5"
 set key top right font "Nimbus Roman,8.5"
 
 set arrow 1 from graph 0, first 30 to graph 1, first 30 nohead ls 9
