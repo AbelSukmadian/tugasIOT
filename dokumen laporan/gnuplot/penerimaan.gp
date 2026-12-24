@@ -6,7 +6,7 @@ set xlabel "Hourly Bucket (UTC, MM-DD_HH)"
 set ylabel "Message Count (log scale)"
 set logscale y
 set yrange [0.8:10000]
-set xtics rotate by -35 font "Helvetica,8"
+set xtics rotate by -35 font "Nimbus Roman,8.5"
 set key top left reverse Left samplen 2 spacing 1.15
 set style data linespoints
 

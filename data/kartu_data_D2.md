@@ -80,5 +80,12 @@ Format berkas adalah **libsvm** (`kelas;konsentrasi 1:nilai1 ... 128:nilai128`):
 ## K8. Pemeriksaan Selisih terhadap Metadata Laman UCI
 1. **Total instans**: Hitungan mandiri = **13,910**, **cocok** dengan metadata UCI (13.910).
 2. **Jumlah fitur**: Hitungan mandiri = **128** per baris di semua 10 batch, **cocok** dengan metadata UCI (128).
-3. **Rentang konsentrasi**: Cocok dengan Tabel 4.3 dokumen tugas (`etanol 10–600`, `etilena 10–300`, `amonia 50–1000`, `asetaldehida 5–500`, `aseton 12–1000`, `toluena 10–100` ppmv).
+3. **Selisih rentang konsentrasi mentah vs ringkasan laman UCI (Tabel 4.3)**: Pemeriksaan langsung pada seluruh 13.910 baris `batch1.dat`–`batch10.dat` menunjukkan bahwa berkas mentah resmi UCI memiliki rentang konsentrasi lebih lebar pada batas bawah (serta batas atas Toluena) dibanding tabel ringkasan laman UCI, sedangkan batas atas Asetaldehida lebih rendah:
+   - `etanol`: mentah `2.5–600.0 ppmv` vs UCI `10–600 ppmv` (42 baris `< 10` pada B7, B10).
+   - `etilena`: mentah `2.5–300.0 ppmv` vs UCI `10–300 ppmv` (2 baris `< 10` pada B7).
+   - `amonia`: mentah `2.5–1000.0 ppmv` vs UCI `50–1000 ppmv` (31 baris `< 50` pada B7, B8).
+   - `asetaldehida`: mentah `2.5–300.0 ppmv` vs UCI `5–500 ppmv` (1 baris `< 5` pada B7; maks. mentah 300 ppmv).
+   - `aseton`: mentah `10.0–1000.0 ppmv` vs UCI `12–1000 ppmv` (2 baris `< 12` pada B7).
+   - `toluena`: mentah `1.0–230.0 ppmv` vs UCI `10–100 ppmv` (145 baris `< 10` pada B1, B7, B10; 15 baris `> 100` pada B7).
+   - **Verifikasi parser**: Format `kelas;konsentrasi` diverifikasi ulang per baris (0 baris rusak, 0 NaN, jumlah baris per batch cocok penuh dengan arsip resmi). Nilai konsentrasi tidak digunakan sebagai fitur masukan klasifikasi P2 sehingga selisih ini merupakan perbedaan inheren antara data mentah UCI dan ringkasan laman, bukan kesalahan parsing.
 4. **Ketidakseragaman jarak antar-batch**: Jarak `B9` (bulan 24, 30) ke `B10` (bulan 36) adalah 6 bulan, sedangkan `B4` ke `B5` hanya 1 bulan — sesuai catatan Bagian 6.2.2 sehingga pelaporan wajib menyertakan jarak bulan selain jarak batch.

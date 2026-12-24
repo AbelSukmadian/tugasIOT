@@ -7,8 +7,8 @@
 - **Tenant / Device ID**: `g01` / `g01-b01`
 - **Firmware & File Uji OTA Siap Pakai**: [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin) (`v1.0.8`, Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
 - **Dokumen Laporan Akhir Terbaru**:
-  - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>) *(20 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
-  - Kelas 5C (Cloud Platform, OTA & Reporting — Kel. 16): [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>) *(28 halaman, sumber: [`laporan_5C.tex`](<dokumen laporan/laporan_5C.tex>))*
+  - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>) *(23 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
+  - Kelas 5C (Cloud Platform, OTA & Reporting — Kel. 16): [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>) *(31 halaman, sumber: [`laporan_5C.tex`](<dokumen laporan/laporan_5C.tex>))*
 
 ---
 
@@ -374,8 +374,8 @@ iot/
 │   ├── gnuplot/                # gas_distribution.gp, latensi_cdf.gp, ota_timeline.gp, dll.
 │   └── templat/laporan.tex     # Templat LaTeX laporan operasional otomatis
 ├── dokumen laporan/            # Laporan Tugas Akhir Kelas 5A & 5C, sumber LaTeX, grafik, & catatan kalibrasi
-│   ├── LAPORAN_IOT_5A.pdf      # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (20 halaman)
-│   ├── LAPORAN_IOT_5C.pdf      # Laporan Final Kelas 5C — Cloud Platform, OTA & Reporting (28 halaman)
+│   ├── LAPORAN_IOT_5A.pdf      # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (23 halaman)
+│   ├── LAPORAN_IOT_5C.pdf      # Laporan Final Kelas 5C — Cloud Platform, OTA & Reporting (31 halaman)
 │   ├── laporan_5A.tex          # Sumber LaTeX Laporan Kelas 5A
 │   ├── laporan_5C.tex          # Sumber LaTeX Laporan Kelas 5C
 │   └── catatan_kalibrasi.md    # Dokumentasi batas klaim Replay Mode vs Live Mode

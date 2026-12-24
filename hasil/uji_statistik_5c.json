@@ -1,5 +1,11 @@
 {
-  "n_total": 12312,
+  "n_total": 12293,
+  "scope_note": "Analisis tambahan lintas 4 versi firmware pada 1 physical node (g01-b01). Pembandingan antarperangkat (Tabel 12.1) berstatus [PERLU VERIFIKASI] karena baru 1 perangkat fisik terdaftar.",
+  "bootstrap_method": "moving_block_bootstrap",
+  "block_size_samples": 15,
+  "block_duration_approx_s": 30,
+  "resamples": 1000,
+  "seed": 20262027,
   "fw_versions": [
     "1.0.0",
     "1.0.1",
@@ -8,38 +14,46 @@
   ],
   "per_fw_latency": {
     "1.0.0": {
-      "n": 8511,
-      "median_e2e_ms": 668.77,
-      "p95_e2e_ms": 1148.7,
+      "n": 8492,
+      "median_e2e_ms": 668.95,
+      "p95_e2e_ms": 1148.73,
       "median_inf_us": 308.0,
-      "p95_inf_us": 317.0
+      "p95_inf_us": 317.0,
+      "lag1_acf": 0.993
     },
     "1.0.1": {
       "n": 1468,
       "median_e2e_ms": 527.43,
       "p95_e2e_ms": 981.23,
       "median_inf_us": 322.0,
-      "p95_inf_us": 335.6
+      "p95_inf_us": 335.6,
+      "lag1_acf": 0.9376
     },
     "1.0.3": {
       "n": 794,
       "median_e2e_ms": 851.05,
       "p95_e2e_ms": 1067.2,
       "median_inf_us": 322.0,
-      "p95_inf_us": 334.0
+      "p95_inf_us": 334.0,
+      "lag1_acf": 0.8513
     },
     "1.0.4": {
       "n": 1539,
       "median_e2e_ms": 535.29,
       "p95_e2e_ms": 973.64,
       "median_inf_us": 325.0,
-      "p95_inf_us": 335.0
+      "p95_inf_us": 335.0,
+      "lag1_acf": 0.8024
     }
   },
   "kruskal_wallis": {
-    "H": 869.2085,
-    "p_value": 4.2244932422393195e-188,
-    "epsilon_squared": 0.0704
+    "H": 868.0706,
+    "p_value": 7.457445888426587e-188,
+    "epsilon_squared": 0.0704,
+    "ci95_epsilon_squared_block": [
+      0.0524,
+      0.0949
+    ]
   },
   "pairwise_mann_whitney_bonferroni": {
     "num_comparisons": 6,
@@ -47,51 +61,63 @@
     "results": [
       {
         "pair": "1.0.0 vs 1.0.1",
-        "n1": 8511,
+        "n1": 8492,
         "n2": 1468,
-        "med1_ms": 668.77,
+        "med1_ms": 668.95,
         "med2_ms": 527.43,
-        "med_diff_ms": -141.34,
-        "ci95_ms": [
-          -244.04,
-          -123.23
+        "med_diff_ms": -141.52,
+        "ci95_med_diff_block_ms": [
+          -301.49,
+          -77.62
         ],
         "U": 6124937.0,
-        "p_raw": 0.23085185132701458,
+        "p_raw": 0.28752999652383837,
         "p_bonf": 1.0,
-        "rank_biserial_r": 0.0196
+        "rank_biserial_r": 0.0174,
+        "ci95_r_block": [
+          0.0022,
+          0.1503
+        ]
       },
       {
         "pair": "1.0.0 vs 1.0.3",
-        "n1": 8511,
+        "n1": 8492,
         "n2": 794,
-        "med1_ms": 668.77,
+        "med1_ms": 668.95,
         "med2_ms": 851.05,
-        "med_diff_ms": 182.28,
-        "ci95_ms": [
-          175.3,
-          192.41
+        "med_diff_ms": 182.1,
+        "ci95_med_diff_block_ms": [
+          173.74,
+          198.0
         ],
         "U": 1182521.5,
-        "p_raw": 3.451327003637468e-202,
-        "p_bonf": 2.0707962021824807e-201,
-        "rank_biserial_r": 0.65
+        "p_raw": 1.1426997595496283e-201,
+        "p_bonf": 6.85619855729777e-201,
+        "rank_biserial_r": 0.6492,
+        "ci95_r_block": [
+          0.5448,
+          0.7474
+        ]
       },
       {
         "pair": "1.0.0 vs 1.0.4",
-        "n1": 8511,
+        "n1": 8492,
         "n2": 1539,
-        "med1_ms": 668.77,
+        "med1_ms": 668.95,
         "med2_ms": 535.29,
-        "med_diff_ms": -133.48,
-        "ci95_ms": [
-          -167.16,
-          -100.96
+        "med_diff_ms": -133.65,
+        "ci95_med_diff_block_ms": [
+          -165.36,
+          -102.25
         ],
         "U": 7066352.0,
-        "p_raw": 7.92463003408294e-07,
-        "p_bonf": 4.754778020449764e-06,
-        "rank_biserial_r": 0.079
+        "p_raw": 3.6322322572637437e-07,
+        "p_bonf": 2.179339354358246e-06,
+        "rank_biserial_r": 0.0814,
+        "ci95_r_block": [
+          0.026,
+          0.141
+        ]
       },
       {
         "pair": "1.0.1 vs 1.0.3",
@@ -100,14 +126,18 @@
         "med1_ms": 527.43,
         "med2_ms": 851.05,
         "med_diff_ms": 323.62,
-        "ci95_ms": [
-          308.26,
-          419.42
+        "ci95_med_diff_block_ms": [
+          271.64,
+          484.0
         ],
         "U": 348802.0,
         "p_raw": 4.098731310636284e-56,
         "p_bonf": 2.4592387863817706e-55,
-        "rank_biserial_r": 0.4015
+        "rank_biserial_r": 0.4015,
+        "ci95_r_block": [
+          0.2422,
+          0.5518
+        ]
       },
       {
         "pair": "1.0.1 vs 1.0.4",
@@ -116,14 +146,18 @@
         "med1_ms": 527.43,
         "med2_ms": 535.29,
         "med_diff_ms": 7.86,
-        "ci95_ms": [
-          -24.19,
-          108.86
+        "ci95_med_diff_block_ms": [
+          -71.45,
+          176.55
         ],
         "U": 1256675.0,
         "p_raw": 9.359385268534012e-08,
         "p_bonf": 5.615631161120407e-07,
-        "rank_biserial_r": 0.1125
+        "rank_biserial_r": 0.1125,
+        "ci95_r_block": [
+          0.012,
+          0.2321
+        ]
       },
       {
         "pair": "1.0.3 vs 1.0.4",
@@ -132,21 +166,29 @@
         "med1_ms": 851.05,
         "med2_ms": 535.29,
         "med_diff_ms": -315.76,
-        "ci95_ms": [
-          -347.41,
-          -285.29
+        "ci95_med_diff_block_ms": [
+          -347.87,
+          -284.77
         ],
         "U": 987499.0,
         "p_raw": 9.819424058503461e-132,
         "p_bonf": 5.891654435102077e-131,
-        "rank_biserial_r": 0.6162
+        "rank_biserial_r": 0.6162,
+        "ci95_r_block": [
+          0.512,
+          0.7102
+        ]
       }
     ]
   },
-  "chi_square_labels": {
-    "chi2": 6.7288,
+  "chi_square_label_consistency": {
+    "chi2": 6.9141,
     "dof": 15,
-    "p_value": 0.9647438627549566,
-    "cramers_v": 0.0135
+    "p_value": 0.9599902328888132,
+    "cramers_v": 0.0137,
+    "ci95_cramers_v_block": [
+      0.0269,
+      0.0618
+    ]
   }
 }
