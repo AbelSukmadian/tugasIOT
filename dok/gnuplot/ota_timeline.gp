@@ -1,11 +1,11 @@
-# Masukan: dat/ota_timeline.dat
-# Kolom: 1 indeks_skenario 2 t_mulai_s 3 t_selesai_s 4 kode_keadaan
-# kode_keadaan: 1 DOWNLOADING 2 VERIFYING 3 SELF_TEST 4 CONFIRMED 5 FAILED 6 ROLLED_BACK
+# Input: dat/ota_timeline.dat
+# Columns: 1 scenario_idx 2 t_start_s 3 t_end_s 4 state_code
+# state_code: 1 DOWNLOADING 2 VERIFYING 3 SELF_TEST 4 CONFIRMED 5 FAILED 6 ROLLED_BACK
 load "gnuplot/umum.gp"
 set output "gbr/ota_timeline.pdf"
 
-set xlabel "Waktu sejak kampanye dimulai (s)"
-set ylabel "Skenario OTA"
+set xlabel "Elapsed Time Since Campaign Start (s)"
+set ylabel "OTA Test Scenario"
 set yrange [-0.6:4.8]
 set xrange [0:6.4]
 set ytics ("T-OTA-01 (Normal)" 0, "T-OTA-02 (Bad Hash)" 1, "T-OTA-03 (Drop)" 2, "T-OTA-04 (Self-Test)" 3, "T-OTA-05 (Watchdog)" 4) font "Helvetica,8.5"
