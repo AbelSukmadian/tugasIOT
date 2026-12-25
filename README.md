@@ -7,6 +7,7 @@
 - **Tenant / Device ID**: `g01` / `g01-b01`
 - **Firmware & File Uji OTA Siap Pakai**: [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin) (`v1.0.8`, Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
 - **Dokumen Laporan Akhir Terbaru**:
+  - **Laporan Integrasi Gabungan (Kelas 5A & 5C — End-to-End)**: [`dokumen laporan/LAPORAN_IOT_INTEGRASI_5A_5C.pdf`](<dokumen laporan/LAPORAN_IOT_INTEGRASI_5A_5C.pdf>) *(43 halaman, sumber: [`laporan_integrasi.tex`](<dokumen laporan/laporan_integrasi.tex>))*
   - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>) *(23 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
   - Kelas 5C (Cloud Platform, OTA & Reporting — Kel. 16): [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>) *(31 halaman, sumber: [`laporan_5C.tex`](<dokumen laporan/laporan_5C.tex>))*
 
@@ -336,6 +337,7 @@ cd "dokumen laporan"
 for gp in gnuplot/gas_distribution.gp gnuplot/ketersediaan.gp gnuplot/latensi_cdf.gp gnuplot/ota_timeline.gp gnuplot/penerimaan.gp gnuplot/skor_per_lipatan.gp; do gnuplot "$gp"; done
 pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && bibtex LAPORAN_IOT_5A && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex
 pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && bibtex LAPORAN_IOT_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex
+pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex && bibtex LAPORAN_IOT_INTEGRASI_5A_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex
 ```
 
 ---
@@ -383,9 +385,11 @@ iot/
 │   ├── tools/                  # agregasi.py, statistik.py, bangkit_nilai.py (anti-injeksi LaTeX)
 │   ├── gnuplot/                # ketersediaan.gp, gas_distribution.gp, latensi_cdf.gp, ota_timeline.gp
 │   └── templat/laporan.tex     # Templat LaTeX laporan operasional otomatis (Times New Roman)
-├── dokumen laporan/            # Laporan Tugas Akhir Kelas 5A & 5C, sumber LaTeX, grafik, & catatan kalibrasi
+├── dokumen laporan/            # Laporan Tugas Akhir 5A, 5C, & Integrasi Gabungan + sumber LaTeX & grafik
+│   ├── LAPORAN_IOT_INTEGRASI_5A_5C.pdf # Laporan Integrasi Gabungan Kelas 5A & 5C (43 halaman)
 │   ├── LAPORAN_IOT_5A.pdf      # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (23 halaman)
 │   ├── LAPORAN_IOT_5C.pdf      # Laporan Final Kelas 5C — Cloud Platform, OTA & Reporting (31 halaman)
+│   ├── laporan_integrasi.tex   # Sumber LaTeX Laporan Integrasi Gabungan 5A & 5C
 │   ├── laporan_5A.tex          # Sumber LaTeX Laporan Kelas 5A
 │   ├── laporan_5C.tex          # Sumber LaTeX Laporan Kelas 5C
 │   └── catatan_kalibrasi.md    # Dokumentasi batas klaim Replay Mode vs Live Mode

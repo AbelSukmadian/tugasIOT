@@ -1,6 +1,6 @@
 === BUKTI PEMINDAIAN KREDENSIAL (T-SEC-04) ===
-Waktu UTC       : 2026-12-24T21:32:17Z
-Total file git  : 138 berkas aktif terlacak (termasuk firmware_v1.0.8.bin)
+Waktu UTC       : 2026-12-25T02:28:27Z
+Total file git  : 140 berkas aktif terlacak (termasuk firmware_v1.0.8.bin & laporan integrasi 5A-5C)
 Temuan rahasia  : 0
 Pembersihan     : ttd_*.png, components/ (SDK C++ nonaktif), __pycache__, CI template, grafik & draf lama, serta artefak D1 lama dikeluarkan dari Git.
 Catatan mbedTLS : String konstanta header PEM pada libmbedcrypto ESP-IDF (tanpa isi kunci) bukan kredensial.
