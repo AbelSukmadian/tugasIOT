@@ -1,4 +1,4 @@
-//! Modul akuisisi data (Mode Replay UCI D1 & Mode Live sensor fisik).
+//! Modul akuisisi data (Mode Replay UCI D2 & Mode Live sensor fisik).
 //! Sesuai Bagian 8: kedua mode memakai rantai inferensi yang sama,
 //! dibedakan oleh sumber data dan medan `mode` pada muatan MQTT.
 
