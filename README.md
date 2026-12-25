@@ -1,4 +1,17 @@
-# Sistem IoT Terintegrasi: Inferensi TinyML Sensor Gas Berbasis Embedded Rust (ESP32-S3) & Cloud Platform
+# Sistem IoT Terintegrasi untuk Gas Sensor Inference (Edge TinyML ESP32-S3 & Cloud Platform — Kelas 5A & Kelas 5C)
+
+> **Judul Tugas**: Sistem IoT Terintegrasi untuk Gas Sensor Inference (Edge Device, TinyML, Embedded Rust ESP32-S3, Cloud Platform, OTA Server, dan Automated Reporting)  
+> **Mata Kuliah**: Teknologi IoT (Semester 5) — Prodi D4 Teknologi Rekayasa Instrumentasi, Departemen Teknik Instrumentasi, Fakultas Vokasi, Institut Teknologi Sepuluh Nopember (ITS)  
+> **Dosen Pengampu**: Ahmad Radhy, S.Si., M.Si.
+
+### Identitas Kelompok, Kelas & Anggota
+
+| Kelompok | Kelas | Fokus Pengerjaan | Nama Anggota | NRP |
+| :--- | :---: | :--- | :--- | :---: |
+| **Kelompok 17** | **5A** | Edge Device, TinyML & Embedded Rust ESP32-S3 | **Rosi Nisa'ul 'Alamin** | `2042241032` |
+| **Kelompok 17** | **5A** | Edge Device, TinyML & Embedded Rust ESP32-S3 | **Klanish Andayana K.** | `2042241033` |
+| **Kelompok 16** | **5C** | Cloud Platform, OTA Server & Automated Reporting | **Sukma Alfa Rizqi** | `2042241067` |
+| **Kelompok 16** | **5C** | Cloud Platform, OTA Server & Automated Reporting | **Abel Nailah Sukmadian** | `2042241068` |
 
 > **End-to-End Edge-to-Cloud TinyML Pipeline**  
 > Pelatihan Anti-Drift Python (UCI Dataset D2 · 6 Gas · 128 Fitur) → Kuantisasi `int8` (`768 Byte`) → Firmware Modular **Embedded Rust ESP32-S3** (Indikator RGB WS2812B & Dual-Slot OTA) → **Kontrak MQTT v1.0** (ACL & LWT) → **Azure Cloud Backend** (Rust Axum + PostgreSQL + DLQ + Deduplikasi) → **Real-Time 6-Gas Web Dashboard** → **Automated English PDF Reporting** (`gnuplot` + `pdflatex`).
@@ -7,8 +20,8 @@
 - **Tenant / Device ID**: `g01` / `g01-b01`
 - **Firmware & File Uji OTA Siap Pakai**: [`firmware_v1.0.8.bin`](firmware_v1.0.8.bin) (`v1.0.8`, Dual-Slot Partition `A` / `B`, Model `P2-D2-v1`)
 - **Dokumen Laporan Akhir Terbaru**:
-  - **Laporan Integrasi Gabungan (Kelas 5A & 5C — End-to-End)**: [`dokumen laporan/LAPORAN_IOT_INTEGRASI_5A_5C.pdf`](<dokumen laporan/LAPORAN_IOT_INTEGRASI_5A_5C.pdf>) *(43 halaman, sumber: [`laporan_integrasi.tex`](<dokumen laporan/laporan_integrasi.tex>))*
-  - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>) *(23 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
+  - **Laporan Integrasi Gabungan (Kelas 5A & 5C — End-to-End)**: [`dokumen laporan/LAPORAN_FINAL_IOT_INTEGRASI_17A_16C.pdf`](<dokumen laporan/LAPORAN_FINAL_IOT_INTEGRASI_17A_16C.pdf>) *(43 halaman, sumber: [`laporan_integrasi.tex`](<dokumen laporan/laporan_integrasi.tex>))*
+  - Kelas 5A (Edge TinyML & Embedded Rust — Kel. 17): [`dokumen laporan/LAPORAN_IOT_16A.pdf`](<dokumen laporan/LAPORAN_IOT_16A.pdf>) *(23 halaman, sumber: [`laporan_5A.tex`](<dokumen laporan/laporan_5A.tex>))*
   - Kelas 5C (Cloud Platform, OTA & Reporting — Kel. 16): [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>) *(31 halaman, sumber: [`laporan_5C.tex`](<dokumen laporan/laporan_5C.tex>))*
 
 ---
@@ -335,9 +348,9 @@ cd ~/laporan_otomatis && set -a && source /home/iotRust/tinyml-backend/.env && s
 # 3. Render grafik gnuplot (grayscale-safe) & kompilasi dokumen laporan akademik 5A & 5C
 cd "dokumen laporan"
 for gp in gnuplot/gas_distribution.gp gnuplot/ketersediaan.gp gnuplot/latensi_cdf.gp gnuplot/ota_timeline.gp gnuplot/penerimaan.gp gnuplot/skor_per_lipatan.gp; do gnuplot "$gp"; done
-pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && bibtex LAPORAN_IOT_5A && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5A laporan_5A.tex
+pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_16A laporan_5A.tex && bibtex LAPORAN_IOT_16A && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_16A laporan_5A.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_16A laporan_5A.tex
 pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && bibtex LAPORAN_IOT_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_5C laporan_5C.tex
-pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex && bibtex LAPORAN_IOT_INTEGRASI_5A_5C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_IOT_INTEGRASI_5A_5C laporan_integrasi.tex
+pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_FINAL_IOT_INTEGRASI_17A_16C laporan_integrasi.tex && bibtex LAPORAN_FINAL_IOT_INTEGRASI_17A_16C && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_FINAL_IOT_INTEGRASI_17A_16C laporan_integrasi.tex && pdflatex -interaction=nonstopmode -no-shell-escape -jobname=LAPORAN_FINAL_IOT_INTEGRASI_17A_16C laporan_integrasi.tex
 ```
 
 ---
@@ -386,8 +399,8 @@ iot/
 │   ├── gnuplot/                # ketersediaan.gp, gas_distribution.gp, latensi_cdf.gp, ota_timeline.gp
 │   └── templat/laporan.tex     # Templat LaTeX laporan operasional otomatis (Times New Roman)
 ├── dokumen laporan/            # Laporan Tugas Akhir 5A, 5C, & Integrasi Gabungan + sumber LaTeX & grafik
-│   ├── LAPORAN_IOT_INTEGRASI_5A_5C.pdf # Laporan Integrasi Gabungan Kelas 5A & 5C (43 halaman)
-│   ├── LAPORAN_IOT_5A.pdf      # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (23 halaman)
+│   ├── LAPORAN_FINAL_IOT_INTEGRASI_17A_16C.pdf # Laporan Integrasi Gabungan Kelas 5A & 5C (43 halaman)
+│   ├── LAPORAN_IOT_16A.pdf     # Laporan Final Kelas 5A — Edge TinyML & Embedded Rust (23 halaman)
 │   ├── LAPORAN_IOT_5C.pdf      # Laporan Final Kelas 5C — Cloud Platform, OTA & Reporting (31 halaman)
 │   ├── laporan_integrasi.tex   # Sumber LaTeX Laporan Integrasi Gabungan 5A & 5C
 │   ├── laporan_5A.tex          # Sumber LaTeX Laporan Kelas 5A
@@ -411,7 +424,7 @@ iot/
 - **Mata Kuliah**: Teknologi IoT, Semester 5 — Prodi D4 Teknologi Rekayasa Instrumentasi, Departemen Teknik Instrumentasi, ITS
 - **Dosen Pengampu**: Ahmad Radhy, S.Si., M.Si.
 - **Kelas & Tenant**: Kolaborasi Lintas Kelas 5A (Edge) & Kelas 5C (Cloud Platform) — Tenant **`g01`**, Perangkat **`g01-b01`**
-- **Kelompok 17 — Kelas 5A (Edge, TinyML & Embedded Rust)** ([`LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>)):
+- **Kelompok 17 — Kelas 5A (Edge, TinyML & Embedded Rust)** ([`LAPORAN_IOT_16A.pdf`](<dokumen laporan/LAPORAN_IOT_16A.pdf>)):
   - **Rosi Nisa'ul 'Alamin** (`2042241032`)
   - **Klanish Andayana K.** (`2042241033`)
 - **Kelompok 16 — Kelas 5C (Cloud Platform, OTA Server & Automated Reporting)** ([`LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>)):
@@ -437,7 +450,7 @@ iot/
 | Skenario OTA (`T-OTA-01..07`), SHA-256 Image `v1.0.1..v1.0.8` & Biner Bersih `v1.0.8` | `hasil/ota_status_T-OTA-01.log`..`07.log`, [hasil/registri_firmware.csv](hasil/registri_firmware.csv), [hasil/firmware_sha256.txt](hasil/firmware_sha256.txt), [firmware_v1.0.8.bin](firmware_v1.0.8.bin) |
 | Berita Acara Integrasi Lintas Kelas M8 & Rekonsiliasi Numerik `I2` (`1.607/1.607` = `100%`) | [kontrak/berita_acara_integrasi_M8.md](kontrak/berita_acara_integrasi_M8.md) |
 | Ketahanan Broker Restart (`I6`, pulih `3,94 s`, `0` QoS 1 loss) & Scan Kredensial (`T-SEC-04`) | [hasil/bukti_ketahanan_I6.log](hasil/bukti_ketahanan_I6.log), [hasil/bukti_scan_kredensial.log](hasil/bukti_scan_kredensial.log) |
-| Laporan Akhir Kelas 5A & 5C + Laporan Operasional PDF Otomatis `v1.2.0` (6 kelompok) | [`dokumen laporan/LAPORAN_IOT_5A.pdf`](<dokumen laporan/LAPORAN_IOT_5A.pdf>), [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>), [laporan_otomatis/hasil/laporan_20261224.pdf](laporan_otomatis/hasil/laporan_20261224.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) |
+| Laporan Akhir Kelas 5A, 5C, Integrasi & PDF Otomatis `v1.2.0` (6 kelompok) | [`dokumen laporan/LAPORAN_FINAL_IOT_INTEGRASI_17A_16C.pdf`](<dokumen laporan/LAPORAN_FINAL_IOT_INTEGRASI_17A_16C.pdf>), [`dokumen laporan/LAPORAN_IOT_16A.pdf`](<dokumen laporan/LAPORAN_IOT_16A.pdf>), [`dokumen laporan/LAPORAN_IOT_5C.pdf`](<dokumen laporan/LAPORAN_IOT_5C.pdf>), [laporan_otomatis/hasil/laporan_20261224.pdf](laporan_otomatis/hasil/laporan_20261224.pdf), [laporan_otomatis/hasil/stat.json](laporan_otomatis/hasil/stat.json) |
 
 ### 6.4 Status Terbuka & Pernyataan `[PERLU VERIFIKASI]`
 1. **Pembacaan larik sensor gas MOX & ADC fisik (`ModeOperasi::Live`, `T-LIV-01`) `[PERLU VERIFIKASI]`** — kerangka kode `ModeOperasi::Live` tersedia di [src/akuisisi.rs](src/akuisisi.rs), namun perangkat keras larik 16 sensor gas MOX + ADC eksternal belum tersedia ([`dokumen laporan/catatan_kalibrasi.md`](<dokumen laporan/catatan_kalibrasi.md>)); saat ini perangkat keras ESP32-S3 beroperasi pada `ModeOperasi::Replay` (`synthetic = false`).
